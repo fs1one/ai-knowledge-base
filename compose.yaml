@@ -1,0 +1,128 @@
+# 本地主链（不含 ES）：docker compose up --build
+# 可选混合检索组件：docker compose --profile hybrid up --build
+# 浏览器打开 http://localhost:8081；模型路径可用 EMBED_MODEL_PATH / LLM_MODEL_PATH 覆盖。
+# 默认密码和关闭 ES 安全均只用于本机演示，不可直接用于公网或生产环境。
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ai_knowledge_base
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-aikb-local-only}
+      MYSQL_ROOT_HOST: "%"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # 只在新数据卷首次启动时执行；脚本只建表，不包含删数或手工迁移语句。
+      - ./docs/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  embed:
+    build: ./model-server
+    image: aikb-model-server:local
+    environment:
+      MODEL_PATH: /models/bge
+      MODEL_CACHE_DIR: /models
+      PORT: 8090
+      BIND_HOST: 0.0.0.0
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+    volumes:
+      # 长语法避免 Windows 盘符中的冒号被短语法误解析。
+      - type: bind
+        source: ${EMBED_MODEL_PATH:-D:/mywebapps/.models/models--BAAI--bge-small-zh-v1.5}
+        target: /models/bge
+        read_only: true
+    ports:
+      - "8090:8090"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 40
+      # 首次冷加载模型较慢，健康检查等待不意味着模型已跳过上载。
+      start_period: 10m
+
+  llm:
+    build: ./model-server
+    image: aikb-model-server:local
+    # 同一镜像包含两个入口；LLM 必须显式覆盖默认的 embed_server.py。
+    command: ["llm_server.py"]
+    environment:
+      MODEL_PATH: /models/qwen
+      PORT: 8091
+      BIND_HOST: 0.0.0.0
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+    volumes:
+      - type: bind
+        source: ${LLM_MODEL_PATH:-D:/mywebapps/.models/Qwen2.5-1.5B-Instruct}
+        target: /models/qwen
+        read_only: true
+    ports:
+      - "8091:8091"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8091/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 40
+      start_period: 10m
+    depends_on:
+      embed:
+        condition: service_healthy
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      DB_USERNAME: root
+      DB_PASSWORD: ${DB_PASSWORD:-aikb-local-only}
+      # Spring Boot 使用宽松绑定读取环境变量；无需改动 application.yaml。
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/ai_knowledge_base?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+      APP_UPLOAD_DIR: /data/uploads
+      APP_INDEX_DIR: /data/index
+      APP_EMBEDDING_OLLAMA_BASE_URL: http://embed:8090
+      APP_LLM_BASE_URL: http://llm:8091
+      ES_ENABLED: ${ES_ENABLED:-false}
+      ES_BASE_URL: http://elasticsearch:9200
+      JAVA_OPTS: -XX:MaxRAMPercentage=75.0 -Dfile.encoding=UTF-8
+    ports:
+      - "8081:8081"
+    volumes:
+      - app-uploads:/data/uploads
+      - app-index:/data/index
+    depends_on:
+      mysql:
+        condition: service_healthy
+      embed:
+        condition: service_healthy
+      llm:
+        condition: service_healthy
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.5
+    profiles: ["hybrid"]
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms256m -Xmx256m
+    ports:
+      - "9200:9200"
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS 'http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=5s' >/dev/null"]
+      interval: 15s
+      timeout: 8s
+      retries: 20
+      start_period: 60s
+
+volumes:
+  mysql-data:
+  app-uploads:
+  app-index:
+  es-data:

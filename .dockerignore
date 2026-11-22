@@ -1,0 +1,13 @@
+.git
+.idea
+.vscode
+target
+uploads
+index
+*.iml
+*.log
+.DS_Store
+# 本地模型权重只通过 volume 挂载，绝不复制进镜像。
+.models
+model-server/.venv
+model-server/__pycache__

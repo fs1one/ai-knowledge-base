@@ -2,6 +2,7 @@ package com.first.aikb.controller;
 
 import com.first.aikb.common.Result;
 import com.first.aikb.search.ChunkIndex;
+import com.first.aikb.search.RetrievalService;
 import com.first.aikb.search.IndexService;
 import com.first.aikb.search.SearchHit;
 import lombok.RequiredArgsConstructor;
@@ -13,6 +14,7 @@ import java.util.List;
 @RequestMapping("/api")
 @RequiredArgsConstructor
 public class SearchController {
+    private final RetrievalService retrievalService;
     private final ChunkIndex chunkIndex;
     private final IndexService indexService;
 
@@ -21,7 +23,7 @@ public class SearchController {
         if(q == null || q.isBlank()){
             throw new IllegalArgumentException("q 不能为空");
         }
-        return Result.ok(chunkIndex.search(q, topK));
+        return Result.ok(retrievalService.search(q, topK));
     }
 
     @PostMapping("/index/rebuild")

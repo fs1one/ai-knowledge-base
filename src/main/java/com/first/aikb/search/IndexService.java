@@ -30,6 +30,7 @@ public class IndexService {
     private final ChunkMapper chunkMapper;
     private final EmbeddingService embeddingService;
     private final ChunkIndex chunkIndex;
+    private final ElasticsearchService elasticsearchService;
     private final SparseVectorCodec codec = new SparseVectorCodec();
     private final DenseVectorCodec denseVectorCodec = new DenseVectorCodec();
 
@@ -40,6 +41,9 @@ public class IndexService {
     private String indexDir;
 
     public RebuildResult rebuild(String strategy){
+        if (!"fixed".equals(strategy) && !"paragraph".equals(strategy)) {
+            throw new IllegalArgumentException("strategy 只支持 fixed / paragraph");
+        }
         long start = System.currentTimeMillis();
 
         List<Chunk> chunks = chunkMapper.selectList(new LambdaQueryWrapper<Chunk>()
@@ -62,10 +66,9 @@ public class IndexService {
         Set<Long> docIds = new LinkedHashSet<>();
         for(Chunk c : chunks){
             float[] vec = embeddingService.embed(c.getContent());
-            log.info("chunk={} head={} vec[0]={} vec[1]={}",
-                    c.getId(),
-                    c.getContent().substring(0, Math.min(12, c.getContent().length())),
-                    vec[0], vec[1]);
+            // 空向量/一维向量在极小语料下也合法，日志不再直接读取 vec[1]。
+            log.debug("chunk={} dim={} head={}", c.getId(), vec.length,
+                    c.getContent().substring(0, Math.min(12, c.getContent().length())));
             c.setEmbeddingJson(sparse ? codec.encode(vec) : denseVectorCodec.encode(vec));
             c.setEmbeddingModel(modelId);
             chunkMapper.updateById(c);
@@ -75,6 +78,7 @@ public class IndexService {
         saveModel(strategy);
 
         int indexed = chunkIndex.reload(strategy);
+        elasticsearchService.rebuild(strategy, chunks);
 
         long elapsed = System.currentTimeMillis() - start;
         log.info("索引重建完成：strategy={} 文档 {} 篇 / 块 {} 条 / 维度 {} / 耗时 {} ms",
@@ -89,7 +93,7 @@ public class IndexService {
             String vectorModelId = restore(defaultStrategy);
 
             if(vectorModelId != null){
-                log.warn("启动恢复跳过：先调 POST /api/index/rebuild?strategy={} 建索引", defaultStrategy);
+                log.info("启动恢复完成：strategy={}，modelId={}", defaultStrategy, vectorModelId);
                 return;
             }
 

@@ -10,5 +10,5 @@
   ④ sentence-transformers 启动会去 huggingface.co 检查更新，国内必须设 HF_HUB_OFFLINE=1
 - 被证实的假设：语义向量 + 小块对 recall@3 有明显收益（+8pt）
 - 被推翻的假设：相似度阈值拒答不可行，三种配置下分数分布全部重叠
-- 卡在哪：① ___
+- 卡在哪：① Ollama 未安装，改用 Python 实现兼容 `/api/embed`；② 本地模型实际位于 HF snapshots 缓存层，启动路径需自动解析
 - 明天第一步：接 LLM 做引用回答，prompt 里硬约束拒答话术

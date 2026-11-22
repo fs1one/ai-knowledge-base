@@ -22,14 +22,29 @@ app:
   embedding:
     provider: ollama
     ollama:
-      base-url: http://localhost:8090
+      base-url: ${EMBEDDING_BASE_URL:http://localhost:8090}
       model: bge-small-zh
   qa:
     top-k: 3                # 检索几块进上下文，块长 400 时 3 块约 1100 字，够用且不超模型上下文
-    max-tokens: 512         # LLM 最多生成多少 token，512 约 300 字
+    max-tokens: 256         # 回答限 200 字；256 token 留余量，同时限制小模型重复退化耗时
     max-context-chars: 2000 # 拼进 prompt 的字符上限，防止超上下文
   llm:
-    base-url: http://localhost:8091
+    base-url: ${LLM_BASE_URL:http://localhost:8091}
+    connect-timeout-ms: 3000
+    read-timeout-ms: 240000
+    input-price-per-million: 0  # 本地模型没有 API 账单；换付费 API 时按实际价格配置
+    output-price-per-million: 0
+  elasticsearch:
+    enabled: ${ES_ENABLED:false}
+    base-url: ${ES_BASE_URL:http://localhost:9200}
+    index: ${ES_INDEX:aikb-chunks}
+    timeout-ms: 10000
+    rrf-k: 60                 # RRF 常用平滑参数，降低单一检索器头部排名的支配程度
+  agent:
+    book-base-url: ${BOOK_BASE_URL:http://localhost:8080}
+    book-token: ${BOOK_TOKEN:}
+    max-steps: 4
+    memory-ttl-minutes: 30
 
 mybatis-plus:
   configuration:

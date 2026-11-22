@@ -1,0 +1,6 @@
+# 按已知 CPU 组合锁定，避免部署时静默升级到未验证版本。
+# 注意：torch==2.15.0+cpu 的实际索引可用性本次未联网、未安装验证；
+# 若 pip 报告无匹配版本，应先核对 PyTorch CPU 索引，再显式调整并重测，不能去掉版本锁定。
+torch==2.15.0+cpu
+transformers==4.57.6
+sentence-transformers==4.1.0

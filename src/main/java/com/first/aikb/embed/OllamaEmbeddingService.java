@@ -41,6 +41,17 @@ public class OllamaEmbeddingService implements EmbeddingService{
         }
     }
 
+    /**
+     * 重建索引前必须先跑一次真实请求：dim/modelId 只有 embed 返回后才确定，
+     * 否则 IndexService 会把所有块标成 untrained，随后 reload 又因模型不匹配丢掉全部向量。
+     */
+    @Override
+    public void prepare(List<String> corpus) {
+        if (dim <= 0 || modelId.contains("untrained")) {
+            embed(corpus == null || corpus.isEmpty() ? "warmup" : corpus.get(0));
+        }
+    }
+
     @Override
     public float[] embed(String text){
 

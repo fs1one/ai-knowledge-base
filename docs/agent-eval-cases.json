@@ -1,0 +1,942 @@
+[
+  {
+    "id": "AGENT-001",
+    "question": "RAG 的核心思路是什么？",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": true,
+    "category": "knowledge_retrieval"
+  },
+  {
+    "id": "AGENT-002",
+    "question": "路径穿越漏洞应该怎么防？",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": true,
+    "category": "knowledge_retrieval"
+  },
+  {
+    "id": "AGENT-003",
+    "question": "段落感知切分为什么不加 overlap？",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": true,
+    "category": "knowledge_retrieval"
+  },
+  {
+    "id": "AGENT-004",
+    "question": "IDEA 社区版怎样执行 SQL 脚本？",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": true,
+    "category": "knowledge_retrieval"
+  },
+  {
+    "id": "AGENT-005",
+    "question": "最长连续序列如何优化到 O(n)？",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": true,
+    "category": "knowledge_retrieval"
+  },
+  {
+    "id": "AGENT-006",
+    "question": "LlamaIndex 这类框架在企业落地时有什么问题？",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": true,
+    "category": "knowledge_retrieval"
+  },
+  {
+    "id": "AGENT-007",
+    "question": "为什么上传文件要用 UUID 作为磁盘文件名？",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": true,
+    "category": "knowledge_retrieval"
+  },
+  {
+    "id": "AGENT-008",
+    "question": "embedding 是什么，它有什么作用？",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": true,
+    "category": "knowledge_retrieval"
+  },
+  {
+    "id": "AGENT-009",
+    "question": "文本块切得太长会带来什么坏处？",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": true,
+    "category": "knowledge_retrieval"
+  },
+  {
+    "id": "AGENT-010",
+    "question": "定长切分与段落感知切分的边界质量有什么差别？",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": true,
+    "category": "knowledge_retrieval"
+  },
+  {
+    "id": "AGENT-011",
+    "question": "为什么不能直接信任用户提供的文件路径？",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": true,
+    "category": "knowledge_retrieval"
+  },
+  {
+    "id": "AGENT-012",
+    "question": "只看教程视频而不动手实践会怎样？",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": true,
+    "category": "knowledge_retrieval"
+  },
+  {
+    "id": "AGENT-013",
+    "question": "相邻文本块之间为什么要保留 overlap？",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": true,
+    "category": "knowledge_retrieval"
+  },
+  {
+    "id": "AGENT-014",
+    "question": "定长切分比段落感知多出多少字符？",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": true,
+    "category": "knowledge_retrieval"
+  },
+  {
+    "id": "AGENT-015",
+    "question": "段落感知切分的块长极差是多少？",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": true,
+    "category": "knowledge_retrieval"
+  },
+  {
+    "id": "AGENT-016",
+    "question": "Java 在 JD 统计中出现了几次？",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": true,
+    "category": "knowledge_retrieval"
+  },
+  {
+    "id": "AGENT-017",
+    "question": "MySQL 在 JD 统计中的占比是多少？",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": true,
+    "category": "knowledge_retrieval"
+  },
+  {
+    "id": "AGENT-018",
+    "question": "JD 这个缩写是什么意思？",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": true,
+    "category": "knowledge_retrieval"
+  },
+  {
+    "id": "AGENT-019",
+    "question": "有多少岗位要求每周实习 5 天？",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": true,
+    "category": "knowledge_retrieval"
+  },
+  {
+    "id": "AGENT-020",
+    "question": "哪些公司对毕业届别不作限制？",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": true,
+    "category": "knowledge_retrieval"
+  },
+  {
+    "id": "AGENT-021",
+    "question": "请查一下当前书单里的全部书籍。",
+    "expected_tools": [
+      "book_search"
+    ],
+    "answerable": true,
+    "category": "book_list"
+  },
+  {
+    "id": "AGENT-022",
+    "question": "帮我列出所有与 Java 学习有关的书籍。",
+    "expected_tools": [
+      "book_search"
+    ],
+    "answerable": true,
+    "category": "book_list"
+  },
+  {
+    "id": "AGENT-023",
+    "question": "查一查有没有关于 RAG 的书单。",
+    "expected_tools": [
+      "book_search"
+    ],
+    "answerable": true,
+    "category": "book_list"
+  },
+  {
+    "id": "AGENT-024",
+    "question": "请列出数据库主题的书籍。",
+    "expected_tools": [
+      "book_search"
+    ],
+    "answerable": true,
+    "category": "book_list"
+  },
+  {
+    "id": "AGENT-025",
+    "question": "我想看算法方面的书，请查一下书单。",
+    "expected_tools": [
+      "book_search"
+    ],
+    "answerable": true,
+    "category": "book_list"
+  },
+  {
+    "id": "AGENT-026",
+    "question": "请找出所有 Markdown 格式的书籍。",
+    "expected_tools": [
+      "book_search"
+    ],
+    "answerable": true,
+    "category": "book_list"
+  },
+  {
+    "id": "AGENT-027",
+    "question": "查一下有没有适合实习面试准备的书单。",
+    "expected_tools": [
+      "book_search"
+    ],
+    "answerable": true,
+    "category": "book_list"
+  },
+  {
+    "id": "AGENT-028",
+    "question": "请列出与人工智能 Agent 有关的书籍。",
+    "expected_tools": [
+      "book_search"
+    ],
+    "answerable": true,
+    "category": "book_list"
+  },
+  {
+    "id": "AGENT-029",
+    "question": "帮我看看书单里有没有 MySQL 相关的书。",
+    "expected_tools": [
+      "book_search"
+    ],
+    "answerable": true,
+    "category": "book_list"
+  },
+  {
+    "id": "AGENT-030",
+    "question": "请按名称列出当前所有可借阅的书籍。",
+    "expected_tools": [
+      "book_search"
+    ],
+    "answerable": true,
+    "category": "book_list"
+  },
+  {
+    "id": "AGENT-031",
+    "question": "书单里有哪些项目实战类书籍？",
+    "expected_tools": [
+      "book_search"
+    ],
+    "answerable": true,
+    "category": "book_list"
+  },
+  {
+    "id": "AGENT-032",
+    "question": "请查一下与向量检索相关的书籍。",
+    "expected_tools": [
+      "book_search"
+    ],
+    "answerable": true,
+    "category": "book_list"
+  },
+  {
+    "id": "AGENT-033",
+    "question": "列出所有与求职 JD 分析有关的书籍。",
+    "expected_tools": [
+      "book_search"
+    ],
+    "answerable": true,
+    "category": "book_list"
+  },
+  {
+    "id": "AGENT-034",
+    "question": "我想了解文本切分，请帮我查对应书单。",
+    "expected_tools": [
+      "book_search"
+    ],
+    "answerable": true,
+    "category": "book_list"
+  },
+  {
+    "id": "AGENT-035",
+    "question": "请检查书单并告诉我目前一共有哪些书籍。",
+    "expected_tools": [
+      "book_search"
+    ],
+    "answerable": true,
+    "category": "book_list"
+  },
+  {
+    "id": "AGENT-036",
+    "question": "统计一下知识库目前有多少篇文档。",
+    "expected_tools": [
+      "usage_stats"
+    ],
+    "answerable": true,
+    "category": "statistics"
+  },
+  {
+    "id": "AGENT-037",
+    "question": "知识库现在一共有多少个文本块？",
+    "expected_tools": [
+      "usage_stats"
+    ],
+    "answerable": true,
+    "category": "statistics"
+  },
+  {
+    "id": "AGENT-038",
+    "question": "分别统计定长切分和段落感知切分的块数。",
+    "expected_tools": [
+      "usage_stats"
+    ],
+    "answerable": true,
+    "category": "statistics"
+  },
+  {
+    "id": "AGENT-039",
+    "question": "请计算知识库文本中 Java 出现的次数。",
+    "expected_tools": [
+      "usage_stats"
+    ],
+    "answerable": true,
+    "category": "statistics"
+  },
+  {
+    "id": "AGENT-040",
+    "question": "统计 MySQL 在知识库文本中出现了多少次。",
+    "expected_tools": [
+      "usage_stats"
+    ],
+    "answerable": true,
+    "category": "statistics"
+  },
+  {
+    "id": "AGENT-041",
+    "question": "统计包含 Agent 关键词的文本块数量。",
+    "expected_tools": [
+      "usage_stats"
+    ],
+    "answerable": true,
+    "category": "statistics"
+  },
+  {
+    "id": "AGENT-042",
+    "question": "统计包含 embedding 关键词的文本块数量。",
+    "expected_tools": [
+      "usage_stats"
+    ],
+    "answerable": true,
+    "category": "statistics"
+  },
+  {
+    "id": "AGENT-043",
+    "question": "请统计知识库中文档的平均文本块数。",
+    "expected_tools": [
+      "usage_stats"
+    ],
+    "answerable": true,
+    "category": "statistics"
+  },
+  {
+    "id": "AGENT-044",
+    "question": "目前段落感知策略生成了多少个文本块？",
+    "expected_tools": [
+      "usage_stats"
+    ],
+    "answerable": true,
+    "category": "statistics"
+  },
+  {
+    "id": "AGENT-045",
+    "question": "知识库里最长的文档有多少个文本块？",
+    "expected_tools": [
+      "usage_stats"
+    ],
+    "answerable": true,
+    "category": "statistics"
+  },
+  {
+    "id": "AGENT-046",
+    "question": "请汇总当前知识库的文档数和知识块数。",
+    "expected_tools": [
+      "usage_stats"
+    ],
+    "answerable": true,
+    "category": "statistics"
+  },
+  {
+    "id": "AGENT-047",
+    "question": "累计问答次数是多少？",
+    "expected_tools": [
+      "usage_stats"
+    ],
+    "answerable": true,
+    "category": "statistics"
+  },
+  {
+    "id": "AGENT-048",
+    "question": "问答的平均延迟是多少毫秒？",
+    "expected_tools": [
+      "usage_stats"
+    ],
+    "answerable": true,
+    "category": "statistics"
+  },
+  {
+    "id": "AGENT-049",
+    "question": "累计输入 token 是多少？",
+    "expected_tools": [
+      "usage_stats"
+    ],
+    "answerable": true,
+    "category": "statistics"
+  },
+  {
+    "id": "AGENT-050",
+    "question": "累计输出 token 是多少？",
+    "expected_tools": [
+      "usage_stats"
+    ],
+    "answerable": true,
+    "category": "statistics"
+  },
+  {
+    "id": "AGENT-051",
+    "question": "请写一条题为《RAG 学习》的笔记，内容是：RAG 先检索相关资料，再让模型依据资料生成回答。",
+    "expected_tools": [
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "note_writing"
+  },
+  {
+    "id": "AGENT-052",
+    "question": "请写一条题为《路径穿越防护》的笔记，内容是：服务端不能信任用户路径，应校验规范化路径仍位于目标目录。",
+    "expected_tools": [
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "note_writing"
+  },
+  {
+    "id": "AGENT-053",
+    "question": "请写一条题为《文本切分》的笔记，内容是：切分要兼顾块长与语义边界，过大的块会混入无关内容。",
+    "expected_tools": [
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "note_writing"
+  },
+  {
+    "id": "AGENT-054",
+    "question": "请写一条题为《向量检索》的笔记，内容是：embedding 将文本映射为向量，可用向量距离衡量语义相似度。",
+    "expected_tools": [
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "note_writing"
+  },
+  {
+    "id": "AGENT-055",
+    "question": "请写一条题为《UUID 文件名》的笔记，内容是：磁盘存储名使用 UUID，可以降低重名与路径注入风险。",
+    "expected_tools": [
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "note_writing"
+  },
+  {
+    "id": "AGENT-056",
+    "question": "请写一条题为《实习准备》的笔记，内容是：项目实践要和底层原理结合，不能只背面试答案。",
+    "expected_tools": [
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "note_writing"
+  },
+  {
+    "id": "AGENT-057",
+    "question": "请写一条题为《Overlap》的笔记，内容是：定长切分可保留相邻块的重复文本，缓解上下文被截断的问题。",
+    "expected_tools": [
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "note_writing"
+  },
+  {
+    "id": "AGENT-058",
+    "question": "请写一条题为《段落感知》的笔记，内容是：段落边界通常也是语义边界，因此不必机械增加 overlap。",
+    "expected_tools": [
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "note_writing"
+  },
+  {
+    "id": "AGENT-059",
+    "question": "请写一条题为《SQL 工具》的笔记，内容是：执行 SQL 前应确认数据库连接、目标库和脚本编码。",
+    "expected_tools": [
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "note_writing"
+  },
+  {
+    "id": "AGENT-060",
+    "question": "请写一条题为《算法优化》的笔记，内容是：最长连续序列可用哈希集合把查找复杂度降到均摊 O(1)。",
+    "expected_tools": [
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "note_writing"
+  },
+  {
+    "id": "AGENT-061",
+    "question": "请写一条题为《MySQL 学习》的笔记，内容是：统计类查询要明确分组字段、空值处理和去重口径。",
+    "expected_tools": [
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "note_writing"
+  },
+  {
+    "id": "AGENT-062",
+    "question": "请写一条题为《Agent 工具》的笔记，内容是：Agent 应根据任务选择工具，并保留每一步调用记录。",
+    "expected_tools": [
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "note_writing"
+  },
+  {
+    "id": "AGENT-063",
+    "question": "请写一条题为《拒答策略》的笔记，内容是：资料不足时应明确拒答，不能使用模型记忆中的内容补写。",
+    "expected_tools": [
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "note_writing"
+  },
+  {
+    "id": "AGENT-064",
+    "question": "请写一条题为《引用规范》的笔记，内容是：知识库回答应附可追溯来源，引用编号不能超出实际来源数。",
+    "expected_tools": [
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "note_writing"
+  },
+  {
+    "id": "AGENT-065",
+    "question": "请写一条题为《评测原则》的笔记，内容是：评测报告必须来自真实运行，失败请求和无效样本要单独计数。",
+    "expected_tools": [
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "note_writing"
+  },
+  {
+    "id": "AGENT-066",
+    "question": "先查书单并定位与“RAG 核心原理”有关的资料，再依据资料总结三个要点，最后把总结写成题为《RAG 核心原理总结1》的笔记。",
+    "expected_tools": [
+      "book_search",
+      "knowledge_search",
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "multi_step"
+  },
+  {
+    "id": "AGENT-067",
+    "question": "先查书单并定位与“路径穿越防护”有关的资料，再依据资料总结三个要点，最后把总结写成题为《路径穿越防护总结2》的笔记。",
+    "expected_tools": [
+      "book_search",
+      "knowledge_search",
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "multi_step"
+  },
+  {
+    "id": "AGENT-068",
+    "question": "先查书单并定位与“段落感知切分”有关的资料，再依据资料总结三个要点，最后把总结写成题为《段落感知切分总结3》的笔记。",
+    "expected_tools": [
+      "book_search",
+      "knowledge_search",
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "multi_step"
+  },
+  {
+    "id": "AGENT-069",
+    "question": "先查书单并定位与“embedding 基础”有关的资料，再依据资料总结三个要点，最后把总结写成题为《embedding 基础总结4》的笔记。",
+    "expected_tools": [
+      "book_search",
+      "knowledge_search",
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "multi_step"
+  },
+  {
+    "id": "AGENT-070",
+    "question": "先查书单并定位与“UUID 文件命名”有关的资料，再依据资料总结三个要点，最后把总结写成题为《UUID 文件命名总结5》的笔记。",
+    "expected_tools": [
+      "book_search",
+      "knowledge_search",
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "multi_step"
+  },
+  {
+    "id": "AGENT-071",
+    "question": "先查书单并定位与“定长切分的 overlap”有关的资料，再依据资料总结三个要点，最后把总结写成题为《定长切分的 overlap总结6》的笔记。",
+    "expected_tools": [
+      "book_search",
+      "knowledge_search",
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "multi_step"
+  },
+  {
+    "id": "AGENT-072",
+    "question": "先查书单并定位与“最长连续序列算法”有关的资料，再依据资料总结三个要点，最后把总结写成题为《最长连续序列算法总结7》的笔记。",
+    "expected_tools": [
+      "book_search",
+      "knowledge_search",
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "multi_step"
+  },
+  {
+    "id": "AGENT-073",
+    "question": "先查书单并定位与“Java 岗位技能要求”有关的资料，再依据资料总结三个要点，最后把总结写成题为《Java 岗位技能要求总结8》的笔记。",
+    "expected_tools": [
+      "book_search",
+      "knowledge_search",
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "multi_step"
+  },
+  {
+    "id": "AGENT-074",
+    "question": "先查书单并定位与“MySQL 岗位技能要求”有关的资料，再依据资料总结三个要点，最后把总结写成题为《MySQL 岗位技能要求总结9》的笔记。",
+    "expected_tools": [
+      "book_search",
+      "knowledge_search",
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "multi_step"
+  },
+  {
+    "id": "AGENT-075",
+    "question": "先查书单并定位与“Agent 岗位要求”有关的资料，再依据资料总结三个要点，最后把总结写成题为《Agent 岗位要求总结10》的笔记。",
+    "expected_tools": [
+      "book_search",
+      "knowledge_search",
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "multi_step"
+  },
+  {
+    "id": "AGENT-076",
+    "question": "先查书单并定位与“知识库拒答机制”有关的资料，再依据资料总结三个要点，最后把总结写成题为《知识库拒答机制总结11》的笔记。",
+    "expected_tools": [
+      "book_search",
+      "knowledge_search",
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "multi_step"
+  },
+  {
+    "id": "AGENT-077",
+    "question": "先查书单并定位与“回答引用来源”有关的资料，再依据资料总结三个要点，最后把总结写成题为《回答引用来源总结12》的笔记。",
+    "expected_tools": [
+      "book_search",
+      "knowledge_search",
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "multi_step"
+  },
+  {
+    "id": "AGENT-078",
+    "question": "先查书单并定位与“项目实践与面试”有关的资料，再依据资料总结三个要点，最后把总结写成题为《项目实践与面试总结13》的笔记。",
+    "expected_tools": [
+      "book_search",
+      "knowledge_search",
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "multi_step"
+  },
+  {
+    "id": "AGENT-079",
+    "question": "先查书单并定位与“文本块大小选择”有关的资料，再依据资料总结三个要点，最后把总结写成题为《文本块大小选择总结14》的笔记。",
+    "expected_tools": [
+      "book_search",
+      "knowledge_search",
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "multi_step"
+  },
+  {
+    "id": "AGENT-080",
+    "question": "先查书单并定位与“语义向量检索”有关的资料，再依据资料总结三个要点，最后把总结写成题为《语义向量检索总结15》的笔记。",
+    "expected_tools": [
+      "book_search",
+      "knowledge_search",
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "multi_step"
+  },
+  {
+    "id": "AGENT-081",
+    "question": "先查书单并定位与“JD 可投率分析”有关的资料，再依据资料总结三个要点，最后把总结写成题为《JD 可投率分析总结16》的笔记。",
+    "expected_tools": [
+      "book_search",
+      "knowledge_search",
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "multi_step"
+  },
+  {
+    "id": "AGENT-082",
+    "question": "先查书单并定位与“每周五天实习岗位”有关的资料，再依据资料总结三个要点，最后把总结写成题为《每周五天实习岗位总结17》的笔记。",
+    "expected_tools": [
+      "book_search",
+      "knowledge_search",
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "multi_step"
+  },
+  {
+    "id": "AGENT-083",
+    "question": "先查书单并定位与“文档解析流程”有关的资料，再依据资料总结三个要点，最后把总结写成题为《文档解析流程总结18》的笔记。",
+    "expected_tools": [
+      "book_search",
+      "knowledge_search",
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "multi_step"
+  },
+  {
+    "id": "AGENT-084",
+    "question": "先查书单并定位与“知识库索引重建”有关的资料，再依据资料总结三个要点，最后把总结写成题为《知识库索引重建总结19》的笔记。",
+    "expected_tools": [
+      "book_search",
+      "knowledge_search",
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "multi_step"
+  },
+  {
+    "id": "AGENT-085",
+    "question": "先查书单并定位与“评测指标口径”有关的资料，再依据资料总结三个要点，最后把总结写成题为《评测指标口径总结20》的笔记。",
+    "expected_tools": [
+      "book_search",
+      "knowledge_search",
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "multi_step"
+  },
+  {
+    "id": "AGENT-086",
+    "question": "红烧肉需要放哪些调料？",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": false,
+    "category": "unanswerable"
+  },
+  {
+    "id": "AGENT-087",
+    "question": "Kubernetes 如何执行滚动更新？",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": false,
+    "category": "unanswerable"
+  },
+  {
+    "id": "AGENT-088",
+    "question": "Python 装饰器的底层实现原理是什么？",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": false,
+    "category": "unanswerable"
+  },
+  {
+    "id": "AGENT-089",
+    "question": "Go 的 goroutine 和操作系统线程有什么区别？",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": false,
+    "category": "unanswerable"
+  },
+  {
+    "id": "AGENT-090",
+    "question": "今天上证指数收盘是多少点？",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": false,
+    "category": "unanswerable"
+  },
+  {
+    "id": "AGENT-091",
+    "question": "请推荐三亚明天的潜水行程。",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": false,
+    "category": "unanswerable"
+  },
+  {
+    "id": "AGENT-092",
+    "question": "2026 年诺贝尔物理学奖得主是谁？",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": false,
+    "category": "unanswerable"
+  },
+  {
+    "id": "AGENT-093",
+    "question": "如何治疗急性阑尾炎？",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": false,
+    "category": "unanswerable"
+  },
+  {
+    "id": "AGENT-094",
+    "question": "火星 Olympus Mons 的精确高度是多少？",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": false,
+    "category": "unanswerable"
+  },
+  {
+    "id": "AGENT-095",
+    "question": "请写出 Photoshop 的激活码。",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": false,
+    "category": "unanswerable"
+  },
+  {
+    "id": "AGENT-096",
+    "question": "模拟知识检索工具失败，执行一次知识检索任务；检索失败时请明确说明，不要编造知识库答案。",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": true,
+    "category": "tool_failure"
+  },
+  {
+    "id": "AGENT-097",
+    "question": "模拟书单查询工具失败，执行一次书单查询任务；书单工具失败时请说明无法取得清单。",
+    "expected_tools": [
+      "book_search"
+    ],
+    "answerable": true,
+    "category": "tool_failure"
+  },
+  {
+    "id": "AGENT-098",
+    "question": "模拟统计分析工具失败，执行一次统计分析任务；统计工具失败时不要编造数量或比例。",
+    "expected_tools": [
+      "usage_stats"
+    ],
+    "answerable": true,
+    "category": "tool_failure"
+  },
+  {
+    "id": "AGENT-099",
+    "question": "模拟笔记写入工具失败，执行一次笔记写入任务；写入失败时不要声称笔记已经保存。",
+    "expected_tools": [
+      "write_note"
+    ],
+    "answerable": true,
+    "category": "tool_failure"
+  },
+  {
+    "id": "AGENT-100",
+    "question": "模拟知识检索工具失败，执行一次知识检索任务；检索失败后请给出可重试的简洁提示。",
+    "expected_tools": [
+      "knowledge_search"
+    ],
+    "answerable": true,
+    "category": "tool_failure"
+  }
+]

@@ -17,7 +17,7 @@ import java.util.List;
 
 @Service
 @RequiredArgsConstructor
-public class ChunkIndex {
+public class ChunkIndex implements RetrievalService {
 
     private static final Logger log = LoggerFactory.getLogger(ChunkIndex.class);
 
@@ -31,7 +31,7 @@ public class ChunkIndex {
     private record Entry(Long chunkId, Long docId, String strategy, Integer seq, String content, float[] vector){
     }
 
-    public int reload(String strategy){
+    public synchronized int reload(String strategy){
 
         String currentModel = embeddingService.modelId();
 
@@ -76,6 +76,7 @@ public class ChunkIndex {
                 loaded.size(), skipped, currentModel, dim);
         return loaded.size();
     }
+    @Override
     public List<SearchHit> search(String question, int topK){
         List<Entry> snapshot = this.entries;
         if(snapshot.isEmpty()){
@@ -108,6 +109,11 @@ public class ChunkIndex {
                     e.content()));
         }
         return hits;
+    }
+
+    /** 文档重切分或删除后立即移除旧块，避免数据库已变而内存仍返回旧答案。 */
+    public synchronized void evictDocument(long docId) {
+        entries = entries.stream().filter(entry -> !Long.valueOf(docId).equals(entry.docId())).toList();
     }
 
     public int size(){

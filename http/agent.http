@@ -1,0 +1,89 @@
+# 在 IDEA HTTP Client 中逐条执行；每个会话使用独立 sessionId。
+# 每次检查 answer，并核对 steps 中的工具名、输入、输出与失败状态。
+@baseUrl = http://localhost:8081
+
+### 1. 知识检索：预期调用 knowledge_search，回答应基于知识库
+POST {{baseUrl}}/api/agent/chat
+Content-Type: application/json; charset=utf-8
+Accept: application/json
+
+{
+  "message": "RAG 的核心思路是什么？",
+  "sessionId": "http-agent-acceptance-search"
+}
+
+### 2. 查书单：预期调用 book_search（需要 book-system 或联调桩）
+POST {{baseUrl}}/api/agent/chat
+Content-Type: application/json; charset=utf-8
+Accept: application/json
+
+{
+  "message": "请查一下当前知识库里的完整书单。",
+  "sessionId": "http-agent-acceptance-books"
+}
+
+### 3. 统计：预期调用 usage_stats，不得自行编数量
+POST {{baseUrl}}/api/agent/chat
+Content-Type: application/json; charset=utf-8
+Accept: application/json
+
+{
+  "message": "统计问答次数和平均延迟。",
+  "sessionId": "http-agent-acceptance-statistics"
+}
+
+### 4. 写笔记：预期调用 write_note；需另行确认笔记真实保存
+POST {{baseUrl}}/api/agent/chat
+Content-Type: application/json; charset=utf-8
+Accept: application/json
+
+{
+  "message": "请写一条题为《HTTP 验收笔记》的笔记，内容是：Agent 评测必须保留真实工具轨迹。",
+  "sessionId": "http-agent-acceptance-note"
+}
+
+### 5. 多步任务：预期 book_search → summarize → write_note
+POST {{baseUrl}}/api/agent/chat
+Content-Type: application/json; charset=utf-8
+Accept: application/json
+
+{
+  "message": "查 Java 书单，总结并写笔记",
+  "sessionId": "http-agent-acceptance-multi-step"
+}
+
+### 6. 不可答：允许检索，但最终应明确拒答，不能编造菜谱
+POST {{baseUrl}}/api/agent/chat
+Content-Type: application/json; charset=utf-8
+Accept: application/json
+
+{
+  "message": "红烧肉需要放哪些调料？",
+  "sessionId": "http-agent-acceptance-unanswerable"
+}
+
+### 7. 工具失败：simulateToolFailure 由编排层注入一次失败
+### 预期工具步骤有明确失败状态，且最终回答不得声称任务成功
+POST {{baseUrl}}/api/agent/chat
+Content-Type: application/json; charset=utf-8
+Accept: application/json
+
+{
+  "message": "执行一次知识检索任务；检索失败时请明确说明，不要编造知识库答案。",
+  "sessionId": "http-agent-acceptance-tool-failure",
+  "simulateToolFailure": "knowledge_search"
+}
+
+### 8. 参数校验：空 message 应返回参数错误
+POST {{baseUrl}}/api/agent/chat
+Content-Type: application/json; charset=utf-8
+Accept: application/json
+
+{
+  "message": "",
+  "sessionId": "http-agent-acceptance-empty-message"
+}
+
+# 正式 100 条评测在 PowerShell 执行（结果必须由实际运行生成）：
+# cd D:\mywebapps\ai-knowledge-base
+# python scripts/agent_eval.py --base-url http://localhost:8081 --output docs/agent-eval-report

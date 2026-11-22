@@ -38,3 +38,10 @@ uploads/
 *.log
 _debug/
 index/
+__pycache__/
+*.pyc
+.venv/
+
+# 评测原始响应含完整检索片段，仅保留本地；公开报告提交 Markdown 与验收页
+docs/qa-eval-report.json
+docs/agent-eval-report.json

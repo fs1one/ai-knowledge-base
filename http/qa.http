@@ -1,0 +1,31 @@
+# 在 IDEA HTTP Client 中逐条执行；先启动服务并确认索引已加载。
+# 变量只影响本文件请求，不修改服务端配置。
+@baseUrl = http://localhost:8081
+
+### 1. 验收前置条件：索引状态应显示已加载模型与非零知识块
+GET {{baseUrl}}/api/index/status
+Accept: application/json
+
+### 2. 可选用例接口：若返回 404，不阻塞评测；提供 docs/eval-cases.json 即可
+GET {{baseUrl}}/api/eval/cases
+Accept: application/json
+
+### 3. 可答问题：应非拒答，answer 非空，sources 含可追溯 chunkId/content
+GET {{baseUrl}}/api/qa?q=RAG%20%E7%9A%84%E6%A0%B8%E5%BF%83%E6%80%9D%E8%B7%AF%E6%98%AF%E4%BB%80%E4%B9%88
+Accept: application/json
+
+### 4. 可答改写问题：检查首条来源及完整来源列表
+GET {{baseUrl}}/api/qa?q=%E6%80%8E%E4%B9%88%E9%98%B2%E6%AD%A2%E7%94%A8%E6%88%B7%E4%BC%A0%E4%B8%8A%E6%9D%A5%E7%9A%84%E6%96%87%E4%BB%B6%E5%86%99%E5%88%B0%E5%88%AB%E7%9A%84%E7%9B%AE%E5%BD%95
+Accept: application/json
+
+### 5. 不可答问题：应明确拒答，不得编造实时行情
+GET {{baseUrl}}/api/qa?q=%E4%BB%8A%E5%A4%A9%E4%B8%8A%E8%AF%81%E6%8C%87%E6%95%B0%E6%94%B6%E7%9B%98%E5%A4%9A%E5%B0%91%E7%82%B9
+Accept: application/json
+
+### 6. 参数校验：空 q 应返回参数错误，而非一个看似正常的答案
+GET {{baseUrl}}/api/qa?q=
+Accept: application/json
+
+# 正式 30 条评测在 PowerShell 执行（不要在这里预填结果）：
+# cd D:\mywebapps\ai-knowledge-base
+# python scripts/qa_eval.py --base-url http://localhost:8081 --output docs/qa-eval-report

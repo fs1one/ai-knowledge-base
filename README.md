@@ -121,7 +121,7 @@ python scripts/agent_eval.py --output docs/agent-eval-report
 | TF-IDF / 800 字 | 68.0% | 84.0% | 0.753 |
 | bge-small-zh / 段落 400 字 | 72.0% | 92.0% | 0.800 |
 
-本次端到端 QA 对照（本地 bge-small + Qwen2.5-1.5B，两阶段拒答，2026-11-22）：
+本次端到端 QA 对照（本地 bge-small + Qwen2.5-1.5B，两阶段拒答，2026-11-28 复跑）：
 
 | 指标 | 结果 |
 |---|---:|
@@ -129,17 +129,19 @@ python scripts/agent_eval.py --output docs/agent-eval-report
 | 拒答正确率 | 5/5 = 100% |
 | 来源命中率 | 23/25 = 92.0% |
 | 首条来源命中率 | 18/25 = 72.0% |
-| P50 / P95 | 21.0s / 76.3s |
+| P50 / P95 | 19.2s / 66.4s |
 
-本次端到端 Agent 评测（100 条，2026-11-22）：
+本次端到端 Agent 评测（100 条，2026-11-28 复跑）：
 
 | 指标 | 结果 |
 |---|---:|
 | 工具选择正确率 | 100/100 = 100% |
 | 任务完成率 | 97/100 = 97% |
-| 知识检索完成 | 17/20 |
+| 知识检索完成 | 17/20（3 条为语料覆盖不足，非工具失败） |
 | 书单 / 统计 / 笔记 / 多步 / 拒答 / 故障 | 各分类全通过 |
-| P50 / P95 | 62ms / 77.6s（含大量毫秒级工具直答与 CPU LLM 调用） |
+| P50 / P95 | 40ms / 48.9s（含大量毫秒级工具直答与 CPU LLM 调用） |
+
+**评测前置条件**：`book_list` 15 条 + `multi_step` 20 条会真实调用 book-system。8080 未启动或未配 `BOOK_TOKEN` 时，这 35 条走工具失败分支，实测掉到工具选择 80/100、完成率 62/100。这组数字只能与「依赖就绪」的运行对比，混用会得出错误的回归结论。
 
 30 条 QA 集位于 `docs/eval-cases.json`；100 条 Agent 集位于 `docs/agent-eval-cases.json`。Agent 工具故障由请求字段 `simulateToolFailure` 显式注入，报告会验证步骤失败与最终回答没有假成功。最新真实运行结果见 `docs/qa-eval-report.md` 与 `docs/agent-eval-report.md`。
 

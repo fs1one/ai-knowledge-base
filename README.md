@@ -143,6 +143,23 @@ python scripts/agent_eval.py --output docs/agent-eval-report
 
 30 条 QA 集位于 `docs/eval-cases.json`；100 条 Agent 集位于 `docs/agent-eval-cases.json`。Agent 工具故障由请求字段 `simulateToolFailure` 显式注入，报告会验证步骤失败与最终回答没有假成功。最新真实运行结果见 `docs/qa-eval-report.md` 与 `docs/agent-eval-report.md`。
 
+## 检索并发压测
+
+`scripts/search_bench.py` 只压 `/api/search`（embedding + 余弦排序），不含 LLM 调用——测的是项目自身代码，而不是本地模型推理速度。
+
+```powershell
+cd D:\mywebapps\ai-knowledge-base
+py -3 scripts/search_bench.py --concurrency 20 --requests 200
+```
+
+2026-11-28 单机实测（Windows / JDK 26 / MySQL 8 / bge-small-zh，20 线程各 10 次）：
+
+| 并发 | 请求数 | QPS | P50 | P95 | P99 | 失败 |
+|---:|---:|---:|---:|---:|---:|---:|
+| 20 | 200 | 83.26 | 237.1 ms | 250.8 ms | 252.5 ms | 0 |
+
+口径：耗时从客户端发起请求到响应体读取完成，含一次 embedding HTTP 调用；分位数用最近秩法，与 `docs/evaluation.md` 一致。数字随机器与并发度变化，仓库只保留本机一次真实运行结果，不预填。
+
 ## 测试
 
 ```powershell

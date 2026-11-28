@@ -45,3 +45,6 @@ __pycache__/
 # 评测原始响应含完整检索片段，仅保留本地；公开报告提交 Markdown 与验收页
 docs/qa-eval-report.json
 docs/agent-eval-report.json
+
+# 面试准备材料（问答话术、讲解稿）仅本地保留，不进公开仓库
+docs/面试讲解/

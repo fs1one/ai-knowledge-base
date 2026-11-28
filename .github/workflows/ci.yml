@@ -23,4 +23,4 @@ jobs:
         run: |
           python scripts/qa_eval.py --dry 3
           python scripts/agent_eval.py --dry 3
-          python -m py_compile model-server/embed_server.py model-server/llm_server.py scripts/qa_eval.py scripts/agent_eval.py
+          python -m py_compile model-server/embed_server.py model-server/llm_server.py scripts/qa_eval.py scripts/agent_eval.py scripts/search_bench.py

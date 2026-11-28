@@ -115,7 +115,7 @@
       <tr><td>重建时先读 modelId，全部向量标成 untrained</td><td>Ollama prepare 先做一次真实推理，修复后 37/37 可检索</td></tr>
       <tr><td>1.5B 首轮误拒 17/25</td><td>加“资料充分性二分类 + 强化重答”，只对判“能”的样本重答</td></tr>
       <tr><td>Agent 只拿到 120 字 snippet</td><td>知识工具批量取回完整 chunk；知识型总结复用 QA 两阶段链路</td></tr>
-      <tr><td>书单交给 LLM 随机总结</td><td>结构化书单确定性格式化，任务分类从 3/15 提升到 15/15</td></tr>
+      <tr><td>书单交给 LLM 自由总结</td><td>确定性格式化解决输出稳定性；旧 3/15 还包含评测桩固定书单与主题不匹配的问题</td></tr>
       <tr><td>评测工具名与实现漂移</td><td>100 条夹具逐条校验规划路由，工具选择 100/100</td></tr>
       <tr><td>schema.sql 含删数与无条件 ALTER</td><td>重写为幂等建表；老库使用 migration-v2.sql 增量迁移</td></tr>
     </table>

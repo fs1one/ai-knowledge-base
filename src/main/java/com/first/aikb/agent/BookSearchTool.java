@@ -93,10 +93,14 @@ public class BookSearchTool implements AgentTool {
             Object books = body == null || body.isBlank() ? List.of() : objectMapper.readValue(body, Object.class);
             // book-system 使用统一 Result 包装，只把 data 中的真实书单交给后续总结。
             if (books instanceof Map<?, ?> wrapper && wrapper.containsKey("data")) {
-                if (wrapper.get("code") instanceof Number code && code.intValue() != 200) {
-                    throw new IllegalStateException("book-system 业务错误：" + wrapper.get("msg"));
+                // 对端有两套历史响应约定：早期 code=200 表示成功，现版本 code=1 成功、code=0 失败且字段名为 message。
+                // 因此这里不绑定任何具体数字，只认「data 是列表即成功」——失败分支的 data 恒为 null，语义稳定。
+                Object data = wrapper.get("data");
+                if (!(data instanceof List<?>)) {
+                    Object message = wrapper.get("message") != null ? wrapper.get("message") : wrapper.get("msg");
+                    throw new IllegalStateException("book-system 业务错误：" + message);
                 }
-                books = wrapper.get("data");
+                books = data;
             }
             return Map.of("keyword", keyword, "books", books);
         } catch (InterruptedException e) {

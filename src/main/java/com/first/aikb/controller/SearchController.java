@@ -2,13 +2,18 @@ package com.first.aikb.controller;
 
 import com.first.aikb.common.Result;
 import com.first.aikb.search.ChunkIndex;
+import com.first.aikb.search.ElasticsearchService;
+import com.first.aikb.search.HybridRetrievalService;
 import com.first.aikb.search.RetrievalService;
 import com.first.aikb.search.IndexService;
 import com.first.aikb.search.SearchHit;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api")
@@ -17,6 +22,9 @@ public class SearchController {
     private final RetrievalService retrievalService;
     private final ChunkIndex chunkIndex;
     private final IndexService indexService;
+    /** 下面两个只在 hybrid profile（ES 启用）下装配，用 ObjectProvider 避免强制依赖。 */
+    private final ObjectProvider<ElasticsearchService> elasticsearchProvider;
+    private final ObjectProvider<HybridRetrievalService> hybridProvider;
 
     @GetMapping("/search")
     public Result<List<SearchHit>> search(@RequestParam("q") String q, @RequestParam(value = "topK", defaultValue = "3") int topK){
@@ -24,6 +32,32 @@ public class SearchController {
             throw new IllegalArgumentException("q 不能为空");
         }
         return Result.ok(retrievalService.search(q, topK));
+    }
+
+    /**
+     * 同一问题跑三种检索策略，用于评测集横向对比（scripts/retrieval_compare.py 消费）。
+     * ES 未启用时只返回 vector，调用方据此判断环境是否齐备。
+     */
+    @GetMapping("/search/compare")
+    public Result<Map<String, List<SearchHit>>> compare(
+            @RequestParam("q") String q,
+            @RequestParam(value = "topK", defaultValue = "5") int topK) {
+        if (q == null || q.isBlank()) {
+            throw new IllegalArgumentException("q 不能为空");
+        }
+        Map<String, List<SearchHit>> modes = new LinkedHashMap<>();
+        modes.put("vector", chunkIndex.search(q, topK));
+
+        ElasticsearchService es = elasticsearchProvider.getIfAvailable();
+        HybridRetrievalService hybrid = hybridProvider.getIfAvailable();
+        if (es != null && es.enabled()) {
+            modes.put("bm25", es.search(q, topK));
+        }
+        if (hybrid != null) {
+            // 与线上检索完全同一条路径（内部 RRF 融合，含 ES 故障降级）。
+            modes.put("rrf", hybrid.search(q, topK));
+        }
+        return Result.ok(modes);
     }
 
     @PostMapping("/index/rebuild")

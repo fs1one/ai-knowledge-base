@@ -28,6 +28,7 @@ public class SmartQaService {
     private static final Pattern SEARCH = Pattern.compile("有没有.{0,10}课|哪些课|找.{0,4}课|开.{0,2}了什么课");
     private static final Pattern CREDITS = Pattern.compile("学分|还差多少|毕业要求|够不够");
     private static final Pattern EASY = Pattern.compile("好拿分|容易过|给分高|水课|简单.{0,4}课|不挂科");
+    private static final Pattern PLAN = Pattern.compile("怎么安排|帮我排|规划|选课方案|怎么搭配|排一下");
     private static final Pattern REVIEWS = Pattern.compile("怎么样|评价|难不难|好不好|老师.{0,4}好|挂科率");
 
     private final SectionQueryService sections;
@@ -35,14 +36,16 @@ public class SmartQaService {
     private final ChunkIndex chunkIndex;
     private final CreditGapService credits;
     private final CourseReviewService reviews;
+    private final SchedulePlannerService planner;
 
     public SmartQaService(SectionQueryService sections, RetrievalService retrieval, ChunkIndex chunkIndex,
-            CreditGapService credits, CourseReviewService reviews) {
+            CreditGapService credits, CourseReviewService reviews, SchedulePlannerService planner) {
         this.sections = sections;
         this.retrieval = retrieval;
         this.chunkIndex = chunkIndex;
         this.credits = credits;
         this.reviews = reviews;
+        this.planner = planner;
     }
 
     /**
@@ -66,6 +69,7 @@ public class SmartQaService {
             case "sections-search" -> result.put("data", sections.search(term, keywordOf(question), 8));
             case "credit-gap" -> result.put("data", credits.report(studentId, majorCode));
             case "easy-courses" -> result.put("data", reviews.easiestCourses(8).stream().map(reviews::describe).toList());
+            case "study-plan" -> result.put("data", planner.plan(studentId, majorCode, term, 6));
             case "course-reviews" -> result.put("data", reviews.search(keywordOf(question), 5).stream().map(reviews::describe).toList());
             default -> {
                 List<SearchHit> hits = retrieval.search(question, 3);
@@ -88,6 +92,9 @@ public class SmartQaService {
         // "哪些课好拿分" 同时命中 SEARCH 和 EASY，必须让 EASY 先赢。
         if (CREDITS.matcher(question).find()) {
             return "credit-gap";
+        }
+        if (PLAN.matcher(question).find()) {
+            return "study-plan";
         }
         if (EASY.matcher(question).find()) {
             return "easy-courses";

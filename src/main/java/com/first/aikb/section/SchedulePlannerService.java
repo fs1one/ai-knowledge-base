@@ -68,6 +68,9 @@ public class SchedulePlannerService {
         var items = new ArrayList<PlanItem>();
         // 同一门课可能有多个班，方案里只能出现一次
         var pickedCourses = new HashSet<Long>();
+        // 每日课数上限：不加这条，贪心会把课全塞进时段最宽松的那几天
+        var perDay = new java.util.HashMap<Integer, Integer>();
+        final int maxPerDay = 3;
         var remaining = new LinkedHashMap<String, BigDecimal>();
         double planned = 0;
 
@@ -98,8 +101,17 @@ public class SchedulePlannerService {
                 if (conflict) {
                     continue;
                 }
+                // 每天不超过 maxPerDay 门，避免方案看起来能用、实际排不出
+                boolean tooCrowded = slots.stream().anyMatch(slot ->
+                        perDay.getOrDefault(slot.dayOfWeek(), 0) + 1 > maxPerDay);
+                if (tooCrowded) {
+                    continue;
+                }
 
                 busy.addAll(slots);
+                for (var slot : slots) {
+                    perDay.merge(slot.dayOfWeek(), 1, Integer::sum);
+                }
                 pickedCourses.add(courseId);
                 enrolledCourses.add(courseId);
                 planned += credits;

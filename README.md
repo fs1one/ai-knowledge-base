@@ -1,201 +1,132 @@
-# AI Knowledge Base
+# AI 知识库：学生选课助手
 
-本地可运行的高校教务资料查询系统：围绕选课、重修、培养方案与课程大纲提问，答案回显命中文档和 PDF 页码；当前学期通知未入库时应拒答，避免拿旧流程推断具体日期。实现采用 RAG / 本地向量检索，并保留 Agent 与 MCP 作为扩展能力。
+> 不是「RAG 知识库」，也不是「选课系统」。
+> 是**把文档、业务数据、主观评价三条链路合起来回答学生问题**的助手。
 
-## 功能状态
+## 它能回答什么
 
-- [x] PDF（可搜索文本）/ TXT / Markdown 上传；文档列表、分块查看、同文档换版、删除
-- [x] PDF 逐页文本提取并保留原页码，方便核对课程大纲和培养方案出处；扫描件 OCR 暂不支持
-- [x] 文档换版事务化提交：新文件与分块准备失败时保留旧版；提交后使旧向量失效并清理旧文件
-- [x] 检索来源返回原始文件名；ES 候选由 MySQL 当前有效分块约束，失效 ES 文档不会被带入回答
-- [x] 定长重叠与段落感知两种切分，Unicode 码点边界
-- [x] TF-IDF 基线、bge-small-zh 语义向量、MySQL JSON 向量存储
-- [x] 内存 Top-K、可选 Elasticsearch BM25 + 向量 RRF 混合检索
-- [x] LLM 问答、固定拒答、SSE 事件流、问答日志、延迟与 token 统计
-- [x] 30 条 RAG 用例；100 条 Agent 用例及自动/人工判分脚本
-- [x] 4 个 Agent 工具：知识检索、书单查询、用量统计、写笔记
-- [x] 有界短期记忆、最多 4 步编排、工具重试、失败降级
-- [x] MCP JSON-RPC：`initialize`、`ping`、`tools/list`、`tools/call`
-- [x] 单页演示、Dockerfile、Compose、本地模型服务
+| 学生问 | 走哪条路 | 输出 |
+|---|---|---|
+| 休学申请表要谁签字 | 文档检索 | 教务处流程原文 |
+| 哪些课还有名额 | 业务库 | 课程 + 余量 + 上课时间 |
+| 什么时间段适合我 | 业务库 + 冲突计算 | 已排除撞课的选项 |
+| 我还差多少学分 | 业务库 | 分模块缺口 + 补课建议 |
+| 哪些课好拿分 | 评价库 | 推荐度/难度排名 |
+| 工业机器人技术怎么样 | 评价库 | 评分 + 学生评论 |
+| **帮我排一下下学期的课** | **三者组合** | **可解释的选课方案** |
 
-**明确边界**：当前是单用户本地原型；没有真实学生账号、公网认证或多租户隔离。PDF 只提取文本层，扫描件 OCR、复杂双栏/表格语义修复尚未覆盖。流程资料为教务处公开指南的短摘要，另附 2024 版培养方案；尚未收集用户所在专业/年级的课程大纲或当前学期选课通知，不能把历史材料当作当前学期要求。来源后缀表示“检索命中”，不等于逐句引用证明。SSE 当前在完整生成后分段推送，不是模型逐 token 解码。没有用户实测前，不声称节省了多少时间。
+## 三条链路的边界
 
-## 教务资料场景
+这是设计里最重要的一件事——**分清楚每条链路能答什么，比把任何一条做到极致都重要**。
 
-`docs/policy-lookup/` 提供两份短摘要、学校公开的 2024 本科专业培养方案 PDF 和 11 条场景验收问题。流程摘要来源为湖南理工大学教务处于 2025-10-27 发布的[选课办理流程](https://jwc.hnist.cn/info/1045/2118.htm)和[重修办理流程](https://jwc.hnist.cn/info/1045/2119.htm)；培养方案 PDF 直接来自[湖南理工大学教务处](https://jwc.hnist.cn/__local/C/60/CF/BC6314B8642B920397F8F51AC5D_4E80CC5A_1360F7.pdf)。PDF 含 90 页，集中了多个专业；内置回归测试会检索计算机科学与技术专业课程代码 `4124G1012`，并核对命中结果仍指向原 PDF 第 82 页。2024 版本仅供对应年级核验，不代表当前培养方案。
+| 链路 | 数据量 | 能答 | 答不了 |
+|---|---|---|---|
+| 文档 | 43 篇 / 2314 块 | 规定、流程、条件 | 余量、冲突、评价 |
+| 业务库 | 56 门课 / 71 个班 | 名额、时间、学分 | 好不好过、老师怎么样 |
+| 评价库 | 414 条评价 | 难度、推荐度、口碑 | 必须有人用才有价值 |
 
-页面中可上传这两份 Markdown 及 2024 培养方案 PDF，解析并重建 paragraph 索引后，可以验收：选课入口、体育/外语冲突处理、低分修高分入口、重修课程代码匹配、指定专业课程代码和原文页码；当前学期具体开放日期在资料未覆盖时应拒答。验收用例可先静态检查，不产生虚假质量指标：
-
-```powershell
-python scripts/qa_eval.py --dry 11 --cases docs/policy-lookup/qa-eval-cases.json
-```
-
-实际问答准确率要在接入真实模型、导入你所在专业和年级适用的官方文件后运行完整评测，再和同学实际手工查资料的耗时/正确率对照；仓库当前不预填这类业务效果。
-
-2026-12-01 验证记录：`mvn test -q` 共 61 项测试通过（0 失败、0 错误、0 跳过）。文档生命周期测试使用隔离 H2 数据库与临时文件目录，覆盖上传、两种策略的 PDF 页码保留、官方课程代码检索、换版/删除回滚、ES 清理失败与并发重建；ES 请求使用本地 HTTP 测试桩，不能据此宣称真实 ES 集群验收。上述 11 条学校场景问答用例目前只完成 dry-run（`requests_sent: 0`），尚无本轮真实 LLM 问答分数。
-
-前端使用 Chrome / Playwright 在 1440×1000 和 390×844 视口检查“上传 Markdown → 解析 → 替换为 PDF → 重建 → 提问 → 展开文件名与页码”，无控制台错误及横向溢出。该检查模拟了后端 API，仅证明页面交互和响应展示，不能替代真实服务端到端验证。生成提示已加入适用年份、学期、专业与历史日期的约束，但仍需用真实模型评测其拒答效果。
-
-## 架构
-
-```text
-PDF/TXT/MD → Parser → fixed/paragraph Chunker → chunk(MySQL)
-                                             ↓
-                              TF-IDF 或 bge Embedding
-                                             ↓
-Question → RetrievalService ──→ ChunkIndex（内存余弦）
-                    └────────→ ES BM25（可选）→ RRF 融合
-                                             ↓
-                               LLM → 拒答/引用清理 → qa_log
-
-Agent → Planner → ToolExecutor（重试/退避）
-                 ├─ knowledge_search
-                 ├─ book_search
-                 ├─ usage_stats
-                 └─ write_note → agent_note
-       → 短期记忆 → LLM 总结/降级 → 步骤轨迹与 token 统计
-```
-
-## 本地启动
-
-前置：JDK 17+、Maven 3.9+、MySQL 8、Python 3.11+，以及本地 bge/Qwen 模型。不要把数据库密码或模型权重提交进仓库。
+## 快速启动
 
 ```powershell
-cd D:\mywebapps\ai-knowledge-base
-$env:DB_PASSWORD="你的MySQL密码"
-# 全新库执行 docs/schema.sql；Day1~Day8 老库只需执行 docs/migration-v2.sql
-# docs/eval-cases.sql 是“重置30条评测夹具”的脚本，会清空 eval_case，生产库不要执行。
-scripts\dev-start.bat
-mvn spring-boot:run
+# 1. 依赖：MySQL 8（端口 3308）、Redis、Elasticsearch 8.15（端口 9200）
+docker run -d --name aikb-mysql -p 3308:3306 -e MYSQL_ROOT_PASSWORD=aikb-local-only -e MYSQL_DATABASE=ai_knowledge_base mysql:8.4
+docker run -d --name aikb-es -p 9200:9200 -e discovery.type=single-node -e 'xpack.security.enabled=false' docker.elastic.co/elasticsearch/elasticsearch:8.15.5
+
+# 2. 建表
+mysql -h127.0.0.1 -P3308 -uroot -paikb-local-only ai_knowledge_base < docs/schema.sql
+mysql -h127.0.0.1 -P3308 -uroot -paikb-local-only ai_knowledge_base < docs/migration-feedback.sql
+mysql -h127.0.0.1 -P3308 -uroot -paikb-local-only ai_knowledge_base < docs/migration-visibility.sql
+mysql -h127.0.0.1 -P3308 -uroot -paikb-local-only ai_knowledge_base < docs/migration-reviews.sql
+
+# 3. 导入语料
+py -3 scripts/import_corpus.py --dir corpus --strategy paragraph
+
+# 4. 生成模拟课表与评价
+py -3 scripts/seed_sections.py
+mysql ... -e "source docs/seed-sections.sql"
+
+# 5. 启动
+mvn -DskipTests package
+java -jar target/ai-knowledge-base-0.0.1-SNAPSHOT.jar `
+  --spring.datasource.url="jdbc:mysql://localhost:3308/ai_knowledge_base?..." `
+  --spring.datasource.username=root --spring.datasource.password=aikb-local-only `
+  --app.embedding.provider=tfidf --app.elasticsearch.enabled=true `
+  --app.demo-student-id=10001
 ```
 
-打开 `http://localhost:8081`。默认模型目录：
+无 embedding 服务时用 `--app.embedding.provider=tfidf`，能跑通全链路；
+接 bge 需要 model-server（见 `model-server/`）。
 
-- `D:/mywebapps/.models/models--BAAI--bge-small-zh-v1.5`（脚本自动进入 snapshots 下的有效快照）
-- `D:/mywebapps/.models/Qwen2.5-1.5B-Instruct`
-
-可通过 `EMBED_MODEL`、`LLM_MODEL` 环境变量覆盖。book_search 默认访问 `http://localhost:8080/books`；该服务有 JWT 时配置 `BOOK_TOKEN`。
-
-## Docker Compose
-
-模型权重通过 volume 挂载，不写入镜像。默认账户和关闭 ES 安全只适用于本机 demo。
-
-```powershell
-cd D:\mywebapps\ai-knowledge-base
-$env:DB_PASSWORD="仅本机使用的强密码"
-docker compose up --build
-```
-
-启用 ES 混合检索：
-
-```powershell
-cd D:\mywebapps\ai-knowledge-base
-$env:DB_PASSWORD="仅本机使用的强密码"
-$env:ES_ENABLED="true"
-docker compose --profile hybrid up --build
-```
-
-ES 就绪后重新调用 `POST /api/index/rebuild?strategy=paragraph`，把当前块写入 BM25 索引。公网发布还需要云服务器、反向代理、HTTPS、鉴权与限流；本仓库不伪装已经完成这些外部资源步骤。
-
-## 核心接口
+## 接口
 
 | 方法 | 路径 | 用途 |
 |---|---|---|
-| POST | `/api/doc/upload` | multipart `file`，PDF（可搜索文本）/TXT/MD |
-| POST | `/api/doc/{id}/replace?strategy=paragraph` | multipart `file`，事务性替换原资料并作废旧索引 |
-| GET | `/api/doc` | 文档列表 |
-| POST | `/api/doc/{id}/parse?strategy=paragraph` | 解析切分 |
-| GET | `/api/doc/{id}/chunks` | 查看真实分块 |
-| DELETE | `/api/doc/{id}` | 删除文档、分块和索引 |
-| POST | `/api/index/rebuild?strategy=paragraph` | 全量向量化并发布新内存索引 |
-| GET | `/api/search?q=&topK=3` | Top-K / 混合检索 |
-| GET/POST | `/api/qa` | 非流式问答 |
-| GET | `/api/qa/stream?q=` | SSE：retrieval → token → done/error |
-| POST | `/api/agent/chat` | `{message, sessionId}` 多步任务 |
-| GET | `/api/agent/tools` | 工具与 JSON Schema |
-| GET/DELETE | `/api/agent/memory/{sessionId}` | 查看/清除短期记忆 |
-| POST | `/mcp` | MCP JSON-RPC 2.0 |
+| GET | `/api/qa/smart?q=&term=&enrolled=` | **智能问答（自动路由）** |
+| GET | `/api/qa/attribution?days=30` | 失败归因分布 |
+| POST | `/api/qa/{logId}/feedback` | 反馈评价 |
+| POST | `/api/courses/{id}/reviews` | 提交课程评价（需修过） |
+| GET | `/api/courses/easy` | 好拿分排名 |
+| POST | `/api/doc/upload` | 上传文档 |
+| POST | `/api/doc/{id}/parse?strategy=` | 解析（自动增量索引） |
+| PUT | `/api/doc/{id}/visibility` | 设置可见性 |
+| GET | `/api/search/compare?q=` | 三策略对比（vector/bm25/rrf） |
 
-MCP 调用示例：
+## 文档索引
 
-```json
-{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"knowledge_search","arguments":{"query":"RAG 是什么","topK":3}}}
-```
+**核心设计**
+| 文档 | 内容 |
+|---|---|
+| [docs/smart-routing.md](docs/smart-routing.md) | 路由：什么问题走哪条链路 |
+| [docs/schedule-planner.md](docs/schedule-planner.md) | 选课规划器：三层约束 + 贪心 |
+| [docs/credit-and-seed.md](docs/credit-and-seed.md) | 学分缺口 + 机械专业课程体系 |
+| [docs/course-reviews.md](docs/course-reviews.md) | 评价：好拿分指数 + 样本门槛 |
 
-## 评测与实测基线
+**检索与索引**
+| 文档 | 内容 |
+|---|---|
+| [docs/retrieval-comparison.md](docs/retrieval-comparison.md) | vector/bm25/rrf 对比 |
+| [docs/sentence-window.md](docs/sentence-window.md) | 句子窗口（对标 LlamaIndex，实测不如段落） |
+| [docs/incremental-index.md](docs/incremental-index.md) | 增量索引（15s → 1.3s） |
+| [docs/access-control.md](docs/access-control.md) | 文档级权限 |
 
-运行方式、指标分母、零分母处理和人工判分见 `docs/evaluation.md`。评测脚本不会编造数字；正式报告由真实 HTTP 响应生成。
+**评测**
+| 文档 | 内容 |
+|---|---|
+| [docs/real-questions.md](docs/real-questions.md) | **28 条真实问题，BM25 反超，46% 能答** |
+| [docs/eval-v2.md](docs/eval-v2.md) | 评测集 v2 及其偏差 |
+| [docs/feedback-loop.md](docs/feedback-loop.md) | 四种归因闭环 |
 
-```powershell
-cd D:\mywebapps\ai-knowledge-base
-python scripts/qa_eval.py --dry 3
-python scripts/agent_eval.py --dry 3
-python scripts/qa_eval.py --output docs/qa-eval-report
-python scripts/agent_eval.py --output docs/agent-eval-report
-```
+**语料**
+| 文档 | 内容 |
+|---|---|
+| [corpus/README.md](corpus/README.md) | 目录规范、命名、规模参考 |
 
-历史检索对照（来自 `docs/day6.md`、`docs/day7.md` 的真实运行，不冒充本次复跑）：
+## 实测数据汇总
 
-| 配置 | recall@1 | recall@3 | MRR |
-|---|---:|---:|---:|
-| TF-IDF / 800 字 | 68.0% | 84.0% | 0.753 |
-| bge-small-zh / 段落 400 字 | 72.0% | 92.0% | 0.800 |
+| 项 | 数字 |
+|---|---|
+| 语料 | 43 篇 / 9.8 MB / 2314 块 |
+| 增量索引 | 15 秒 → **1.3 秒**（11.7 倍） |
+| 检索（真实问题） | BM25 69.2% > RRF 61.5% > vector 53.8% |
+| 真实问题覆盖率 | **46%**（13/28 可答） |
+| 课程数据 | 56 门 / 71 班 / 100 时段 |
+| 评价数据 | 414 条 / 56 门课 |
+| 测试 | 64 通过 |
 
-本次端到端 QA 对照（本地 bge-small + Qwen2.5-1.5B，两阶段拒答，2026-11-28 复跑）：
+## 已知限制
 
-| 指标 | 结果 |
-|---|---:|
-| 可答未拒率 | 22/25 = 88.0% |
-| 拒答正确率 | 5/5 = 100% |
-| 来源命中率 | 23/25 = 92.0% |
-| 首条来源命中率 | 18/25 = 72.0% |
-| P50 / P95 | 19.2s / 66.4s |
+| 限制 | 影响 |
+|---|---|
+| **没有真实认证** | `CurrentUser` 是配置项，不是授权依据；评价可被冒充 |
+| **课程数据是模拟的** | 课程名真实，教师/容量/时间是生成的 |
+| **评价数据是模拟的** | 414 条全部 seed 生成，证明机制不通口碑 |
+| 关键词路由 | 覆盖不了同义改写（「能不能挤进去」会走错分支） |
+| 快照有延迟 | 余量数据可能滞后，选课高峰会误导学生 |
+| 没有学期分配 | 规划器只能按名称排除毕业设计 |
+| 前端原始 | 接口全通，界面还是初始页面 |
 
-本次端到端 Agent 评测（100 条，2026-11-28 复跑）：
+## 这个项目证明了什么
 
-| 指标 | 结果 |
-|---|---:|
-| 工具选择正确率 | 100/100 = 100% |
-| 任务完成率 | 97/100 = 97% |
-| 知识检索完成 | 17/20（3 条为语料覆盖不足，非工具失败） |
-| 书单 / 统计 / 笔记 / 多步 / 拒答 / 故障 | 各分类全通过 |
-| P50 / P95 | 40ms / 48.9s（含大量毫秒级工具直答与 CPU LLM 调用） |
-
-**评测前置条件**：`book_list` 15 条 + `multi_step` 20 条会真实调用 book-system。8080 未启动或未配 `BOOK_TOKEN` 时，这 35 条走工具失败分支，实测掉到工具选择 80/100、完成率 62/100。这组数字只能与「依赖就绪」的运行对比，混用会得出错误的回归结论。
-
-30 条 QA 集位于 `docs/eval-cases.json`；100 条 Agent 集位于 `docs/agent-eval-cases.json`。Agent 工具故障由请求字段 `simulateToolFailure` 显式注入，报告会验证步骤失败与最终回答没有假成功。最新真实运行结果见 `docs/qa-eval-report.md` 与 `docs/agent-eval-report.md`。
-
-## 检索并发压测
-
-`scripts/search_bench.py` 只压 `/api/search`（embedding + 余弦排序），不含 LLM 调用——测的是项目自身代码，而不是本地模型推理速度。
-
-```powershell
-cd D:\mywebapps\ai-knowledge-base
-py -3 scripts/search_bench.py --concurrency 20 --requests 200
-```
-
-2026-11-28 单机实测（Windows / JDK 26 / MySQL 8 / bge-small-zh，20 线程各 10 次）：
-
-| 并发 | 请求数 | QPS | P50 | P95 | P99 | 失败 |
-|---:|---:|---:|---:|---:|---:|---:|
-| 20 | 200 | 83.26 | 237.1 ms | 250.8 ms | 252.5 ms | 0 |
-
-口径：耗时从客户端发起请求到响应体读取完成，含一次 embedding HTTP 调用；分位数用最近秩法，与 `docs/evaluation.md` 一致。数字随机器与并发度变化，仓库只保留本机一次真实运行结果，不预填。
-
-## 测试
-
-```powershell
-cd D:\mywebapps\ai-knowledge-base
-mvn test
-```
-
-测试覆盖切分 Unicode/重叠、向量编解码、RRF、问答拒答与引用清理、Agent 规划/记忆/重试/故障注入、MCP 和 Spring 上下文。数据库与真实模型的端到端指标仍以评测脚本为准，不能由单元测试替代。`.github/workflows/ci.yml` 在每次 push/PR 执行 Maven 测试与评测脚本干跑。
-
-## 设计记录与已知取舍
-
-- 技术选型与 trade-off：`docs/decisions.md`
-- 三行设计：`design/retrieval.md`、`design/qa.md`、`design/agent.md`
-- 每日记录：`docs/dayN.md`
-- 全新建表：`docs/schema.sql`（幂等、无删数）；老库增量：`docs/migration-v2.sql`
-
-当前全量内存检索适合几千 chunk；到十万级应换 ANN/向量库。单实例 `ConcurrentHashMap` 记忆重启即丢失；多实例需 Redis。小模型的引用能力有限，因此接口同时保留 `sources` 原文与 `rawAnswer`，不将来源后缀包装成事实性证明。
+1. **评测方法决定了能看见什么**：用自己编的问题测，三种检索策略都是 85.7%；用真实问题测，BM25 反超、覆盖率只剩 46%。同一个系统，两套评测，两种结论。
+2. **承认边界比做到极致重要**：文档检索把召回做到 90% 也答不了「哪些课还有名额」——那不是检索的问题。
+3. **增量不是优化，是可用性**：3 个文档时全量重建 15 秒能忍，300 个文档时 20 分钟没人用。

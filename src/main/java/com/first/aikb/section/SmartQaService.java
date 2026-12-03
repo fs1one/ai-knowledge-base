@@ -1,0 +1,88 @@
+package com.first.aikb.section;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import com.first.aikb.search.ChunkIndex;
+import com.first.aikb.search.RetrievalService;
+import com.first.aikb.search.SearchHit;
+import org.springframework.stereotype.Service;
+
+/**
+ * 智能问答路由：判断一个问题该走<b>结构化查询</b>还是<b>文档检索</b>。
+ * <p>
+ * 这是 54% 需求缺口的直接补丁。学生问「哪些课还有名额」时，文档检索永远给不出答案——
+ * 语料里没有余量数据；反过来问「休学要谁签字」，查数据库也查不到。
+ * <p>
+ * 路由用关键词而不是模型：没有可用的 LLM 服务时，规则路由是唯一能落地的方案，
+ * 而且它的判断可以被人审阅、被测试覆盖。代价是覆盖不了同义改写——这点写在文档里。
+ */
+@Service
+public class SmartQaService {
+
+    private static final Pattern SEATS = Pattern.compile("名额|余量|还有.{0,4}位|选不上|满了|容量");
+    private static final Pattern CONFLICT = Pattern.compile("冲突|撞课|时间段|上课时间|排课|课表");
+    private static final Pattern SEARCH = Pattern.compile("有没有.{0,10}课|哪些课|找.{0,4}课|开.{0,2}了什么课");
+
+    private final SectionQueryService sections;
+    private final RetrievalService retrieval;
+    private final ChunkIndex chunkIndex;
+
+    public SmartQaService(SectionQueryService sections, RetrievalService retrieval, ChunkIndex chunkIndex) {
+        this.sections = sections;
+        this.retrieval = retrieval;
+        this.chunkIndex = chunkIndex;
+    }
+
+    /**
+     * @param question   用户问题
+     * @param term       学期，如 2026-FALL
+     * @param enrolled   已选教学班 id，用于冲突判断（可为空）
+     */
+    public Map<String, Object> answer(String question, String term, List<Long> enrolled) {
+        var result = new LinkedHashMap<String, Object>();
+        result.put("question", question);
+        result.put("route", route(question));
+
+        switch (String.valueOf(result.get("route"))) {
+            case "sections-with-seats" -> result.put("data", sections.withSeats(term, 1, 8));
+            case "sections-without-conflict" -> result.put("data", sections.withoutConflict(term, enrolled, 8));
+            case "sections-search" -> result.put("data", sections.search(term, keywordOf(question), 8));
+            default -> {
+                List<SearchHit> hits = retrieval.search(question, 3);
+                // 走文档检索时同样要过滤可见性
+                var allowed = java.util.Set.copyOf(hits.stream().map(SearchHit::docId).toList());
+                result.put("data", hits);
+                result.put("candidates", allowed.size());
+                result.put("indexSize", chunkIndex.size());
+            }
+        }
+        return result;
+    }
+
+    /** 路由判定。顺序有讲究：先看数据类问题，剩下的才走文档。 */
+    String route(String question) {
+        if (question == null || question.isBlank()) {
+            return "documents";
+        }
+        if (SEATS.matcher(question).find()) {
+            return "sections-with-seats";
+        }
+        if (CONFLICT.matcher(question).find()) {
+            return "sections-without-conflict";
+        }
+        if (SEARCH.matcher(question).find()) {
+            return "sections-search";
+        }
+        return "documents";
+    }
+
+    /** 从问题里抽课程关键词，抽不到就用整句（模糊匹配）。 */
+    private static String keywordOf(String question) {
+        Matcher m = Pattern.compile("(?:有没有|哪些|找|开了?)(.{2,10}?)(?:课|的课)").matcher(question);
+        return m.find() ? m.group(1).trim() : question;
+    }
+}

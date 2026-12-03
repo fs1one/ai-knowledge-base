@@ -67,6 +67,26 @@ public class ElasticsearchService {
         request("POST", "/" + index + "/_delete_by_query?conflicts=proceed&refresh=true",
                 JSON.writeValueAsString(Map.of("query", Map.of("term", Map.of("strategy", strategy)))),
                 "application/json");
+        bulkWrite(chunks);
+        log.info("ES 索引重建完成：strategy={}，{} 块", strategy, chunks.size());
+    }
+
+    /**
+     * 增量写入：只 upsert 指定文档的块，不动索引里的其它内容。
+     * <p>
+     * 新增/更新单个文档时用它，避免全量 rebuild 的 delete_by_query + 重写全部块——
+     * 真实规模下后者会让"改一个文档"变成"等半小时"。
+     */
+    public void upsert(List<Chunk> chunks) {
+        if (!enabled || chunks.isEmpty()) {
+            return;
+        }
+        ensureIndex();
+        bulkWrite(chunks);
+    }
+
+    /** rebuild 与 upsert 共用的批量写入；Bulk API 单条失败也返回 200，必须查 errors。 */
+    private void bulkWrite(List<Chunk> chunks) {
         StringBuilder bulk = new StringBuilder();
         for (Chunk chunk : chunks) {
             bulk.append(JSON.writeValueAsString(Map.of("index", Map.of("_id", chunk.getId())))).append('\n');
@@ -77,15 +97,11 @@ public class ElasticsearchService {
                     "strategy", chunk.getStrategy(),
                     "content", chunk.getContent()))).append('\n');
         }
-        if (!chunks.isEmpty()) {
-            String response = request("POST", "/" + index + "/_bulk?refresh=true", bulk.toString(), "application/x-ndjson");
-            // Bulk API 即使单条失败也返回 HTTP 200，必须检查 errors 字段，不能误报全部写入成功。
-            Map<String, Object> parsed = JSON.readValue(response, Map.class);
-            if (Boolean.TRUE.equals(parsed.get("errors"))) {
-                throw new IllegalStateException("ES bulk 写入存在失败项，请检查索引映射与文档 id");
-            }
+        String response = request("POST", "/" + index + "/_bulk?refresh=true", bulk.toString(), "application/x-ndjson");
+        Map<String, Object> parsed = JSON.readValue(response, Map.class);
+        if (Boolean.TRUE.equals(parsed.get("errors"))) {
+            throw new IllegalStateException("ES bulk 写入存在失败项，请检查索引映射与文档 id");
         }
-        log.info("ES 索引重建完成：strategy={}，{} 块", strategy, chunks.size());
     }
 
     public List<SearchHit> search(String question, int topK) {

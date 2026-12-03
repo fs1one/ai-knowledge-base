@@ -92,6 +92,67 @@ public class IndexService {
                 elapsed);
     }
 
+    /**
+     * 增量索引单个文档：只算这一篇的向量、只更新它在内存索引与 ES 里的条目。
+     * <p>
+     * 和 rebuild 的区别是复杂度：rebuild 是 O(全部块)，这里是 O(这篇的块)。
+     * 真实规模下后者才是「能用」的前提——改一个文档不该让整个知识库停摆。
+     * <p>
+     * 一个诚实的限制：TF-IDF 的 IDF 依赖全语料，增量时仍要把全部内容读进来重算词表
+     * （纯统计，很快），但编码只做这一篇。所以它是「编码增量化」，不是数学上严格增量。
+     * 稠密向量（逐条编码）没有这个问题。生产上应周期性做一次全量 rebuild 校正。
+     */
+    public DocumentIndexResult indexDocument(long docId, String strategy) {
+        return knowledgeBaseLock.write(() -> {
+            long start = System.currentTimeMillis();
+            // 内存索引只服务一种策略。策略不匹配时混入会让检索结果不可解释，
+            // 所以这里退回全量重建而不是硬塞——宁可慢一次，不要悄悄脏掉。
+            if (!chunkIndex.accepts(strategy)) {
+                log.warn("文档策略 {} 与当前索引 {} 不一致，改用全量重建", strategy, chunkIndex.loadedStrategy());
+                RebuildResult rebuilt = rebuildLocked(strategy);
+                return new DocumentIndexResult(docId, strategy, rebuilt.chunksWritten(), rebuilt.chunksIndexed(),
+                        System.currentTimeMillis() - start);
+            }
+            List<Chunk> chunks = chunkMapper.selectList(new LambdaQueryWrapper<Chunk>()
+                    .eq(Chunk::getDocId, docId)
+                    .eq(Chunk::getStrategy, strategy)
+                    .orderByAsc(Chunk::getSeq));
+            if (chunks.isEmpty()) {
+                throw new IllegalStateException("文档 " + docId + " 没有 strategy=" + strategy + " 的块，先解析");
+            }
+
+            String modelId = embeddingService.modelId();
+            boolean sparse = modelId.startsWith("tfidf");
+            if (sparse) {
+                // IDF 需要全语料：读内容重算词表，但不算所有块的向量
+                List<String> corpus = chunkMapper.selectList(new LambdaQueryWrapper<Chunk>()
+                                .eq(Chunk::getStrategy, strategy))
+                        .stream().map(Chunk::getContent).toList();
+                embeddingService.prepare(corpus);
+            } else {
+                embeddingService.prepare(chunks.stream().map(Chunk::getContent).toList());
+            }
+
+            for (Chunk chunk : chunks) {
+                float[] vector = embeddingService.embed(chunk.getContent());
+                chunk.setEmbeddingJson(sparse ? codec.encode(vector) : denseVectorCodec.encode(vector));
+                chunk.setEmbeddingModel(modelId);
+                chunkMapper.updateById(chunk);
+            }
+
+            saveModel(strategy);
+            int total = chunkIndex.addOrReplace(docId, chunks);
+            elasticsearchService.upsert(chunks);
+
+            long elapsed = System.currentTimeMillis() - start;
+            log.info("增量索引完成：doc={} 块 {} 条 / 索引总量 {} / 耗时 {} ms",
+                    docId, chunks.size(), total, elapsed);
+            return new DocumentIndexResult(docId, strategy, chunks.size(), total, elapsed);
+        });
+    }
+
+    public record DocumentIndexResult(long docId, String strategy, int chunks, int indexTotal, long elapsedMs) {}
+
     @PostConstruct
     public void restoreOnStartup(){
         try{

@@ -47,6 +47,7 @@ public class DocServiceImpl implements DocService {
     private final List<DocumentParser> parsers;
     private final ChunkIndex chunkIndex;
     private final ElasticsearchService elasticsearchService;
+    private final com.first.aikb.search.IndexService indexService;
     private final KnowledgeBaseLock knowledgeBaseLock;
     private final TransactionTemplate transactions;
 
@@ -120,6 +121,8 @@ public class DocServiceImpl implements DocService {
                 throw e;
             }
             invalidate(docId);
+            // 解析完立刻增量索引这一个文档，不必再手动 rebuild 全量
+            indexService.indexDocument(docId, mode);
             return pieces.size();
         });
     }

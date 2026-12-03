@@ -28,6 +28,12 @@ public class ChunkIndex implements RetrievalService {
     private final DenseVectorCodec denseVectorCodec = new DenseVectorCodec();
 
     private volatile List<Entry> entries = List.of();
+    /** 当前内存索引对应的切分策略；空表示尚未加载。混入其它策略的块会让检索结果不可解释。 */
+    private volatile String loadedStrategy = "";
+
+    public String loadedStrategy() { return loadedStrategy; }
+
+    public boolean accepts(String strategy) { return loadedStrategy.isEmpty() || loadedStrategy.equals(strategy); }
 
     private record Entry(Long chunkId, Long docId, String strategy, Integer seq, String content, float[] vector){
     }
@@ -77,6 +83,7 @@ public class ChunkIndex implements RetrievalService {
                     row.getContent(), v));
         }
         this.entries = loaded;
+        this.loadedStrategy = strategy;
         log.info("索引载入完成：{} 块可用，跳过 {} 块向量（模型 {}，维度 {}）",
                 loaded.size(), skipped, currentModel, dim);
         return loaded.size();
@@ -121,6 +128,41 @@ public class ChunkIndex implements RetrievalService {
     }
 
     /** 文档重切分或删除后立即移除旧块，避免数据库已变而内存仍返回旧答案。 */
+    /**
+     * 增量：把一个文档的全部条目换掉，其它文档不受影响。
+     * <p>
+     * 比 reload 快在只处理这一个文档——真实规模下"改一篇文档"从"重载全部块"降到
+     * "只处理这一篇"。注意条目必须已带 embeddingJson，否则静默跳过。
+     */
+    public int addOrReplace(long docId, java.util.List<Chunk> chunks) {
+        return knowledgeBaseLock.write(() -> {
+            String currentModel = embeddingService.modelId();
+            boolean sparse = currentModel.startsWith("tfidf");
+            int dim = embeddingService.dim();
+
+            var merged = new java.util.ArrayList<Entry>(entries.size() + chunks.size());
+            for (Entry entry : entries) {
+                if (!Long.valueOf(docId).equals(entry.docId())) {
+                    merged.add(entry);
+                }
+            }
+            for (Chunk chunk : chunks) {
+                if (chunk.getEmbeddingJson() == null || chunk.getEmbeddingModel() == null
+                        || !chunk.getEmbeddingModel().equals(currentModel) || dim <= 0) {
+                    continue;
+                }
+                float[] vector = sparse
+                        ? codec.decode(chunk.getEmbeddingJson(), dim)
+                        : denseVectorCodec.decode(chunk.getEmbeddingJson(), dim);
+                merged.add(new Entry(chunk.getId(), chunk.getDocId(), chunk.getStrategy(),
+                        chunk.getSeq(), chunk.getContent(), vector));
+            }
+            entries = List.copyOf(merged);
+            loadedStrategy = chunks.isEmpty() ? loadedStrategy : chunks.get(0).getStrategy();
+            return merged.size();
+        });
+    }
+
     public void evictDocument(long docId) {
         knowledgeBaseLock.write(() -> {
             entries = entries.stream().filter(entry -> !Long.valueOf(docId).equals(entry.docId())).toList();

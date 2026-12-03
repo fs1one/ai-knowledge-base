@@ -13,6 +13,7 @@ import os
 import re
 import sys
 import time
+import urllib.parse
 import urllib.request
 
 BASE = "https://jwc.hnist.cn"
@@ -29,6 +30,12 @@ SECTIONS = {
     "/bszn/xfjdjsff.htm": ("办事指南-学分绩点", "04-考试与成绩"),
     "/bszn/xl.htm": ("办事指南-校历", "07-校园服务"),
     "/bszn/zxsj.htm": ("办事指南-作息时间", "07-校园服务"),
+    "/bszn/kbcx.htm": ("办事指南-课表查询", "01-教学管理"),
+    "/bszn/ksbmjap.htm": ("办事指南-考试报名", "04-考试与成绩"),
+    "/rcpy/pyfa.htm": ("人才培养-培养方案", "01-教学管理"),
+    "/rcpy/kcbz.htm": ("人才培养-课程标准", "01-教学管理"),
+    "/xzzx/xsxz.htm": ("下载中心-学生下载", "07-校园服务"),
+    "/zlgl/zcwj.htm": ("质量管理-政策文件", "01-教学管理"),
 }
 
 UA = {"User-Agent": "Mozilla/5.0 (corpus-import; educational)"}
@@ -85,6 +92,27 @@ def extract_body(page_html):
     return body.strip()
 
 
+def find_pdf(page_html):
+    """正文页里嵌入的 PDF 直链。教务处用 pdfjs viewer，file= 后面是 URL 编码的路径。"""
+    m = re.search(r"file=(%2F[^&""']+?\.pdf)", page_html, re.I)
+    if m:
+        return BASE + urllib.parse.unquote(m.group(1))
+    m = re.search(r'src="([^"]*?/__local/[^"]+?\.pdf)"', page_html, re.I)
+    if m:
+        path = m.group(1)
+        return path if path.startswith("http") else BASE + path
+    return None
+
+
+def download(url, dest):
+    req = urllib.request.Request(url, headers=UA)
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        data = resp.read()
+    with open(dest, "wb") as f:
+        f.write(data)
+    return len(data)
+
+
 def safe_name(title):
     name = re.sub(r'[\\/:*?"<>|]', "_", title)
     return name[:80].strip()
@@ -121,13 +149,31 @@ def main():
                 skipped += 1
                 continue
             try:
-                body = extract_body(fetch(url))
+                page = fetch(url)
             except Exception as e:
                 print(f"  FAIL {title}：{e}")
                 failed += 1
                 continue
+            body = extract_body(page)
             if len(body) < 80:
-                print(f"  SKIP {title}（正文过短或结构不同）")
+                # 正文抓不到时通常是 PDF 内嵌：下载原件，由导入脚本解析
+                pdf = find_pdf(page)
+                if pdf:
+                    pdf_dest = os.path.join(target, safe_name(title) + ".pdf")
+                    if os.path.exists(pdf_dest):
+                        skipped += 1
+                        continue
+                    try:
+                        size = download(pdf, pdf_dest)
+                        print(f"  PDF  {title}（{size // 1024} KB）")
+                        saved += 1
+                        time.sleep(0.3)
+                        continue
+                    except Exception as e:
+                        print(f"  FAIL {title} 下载 PDF：{e}")
+                        failed += 1
+                        continue
+                print(f"  SKIP {title}（正文过短且无 PDF）")
                 failed += 1
                 continue
             with open(dest, "w", encoding="utf-8") as f:

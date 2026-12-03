@@ -37,15 +37,18 @@ public class SmartQaService {
     private final CreditGapService credits;
     private final CourseReviewService reviews;
     private final SchedulePlannerService planner;
+    private final com.first.aikb.qa.QaMetricsService metrics;
 
     public SmartQaService(SectionQueryService sections, RetrievalService retrieval, ChunkIndex chunkIndex,
-            CreditGapService credits, CourseReviewService reviews, SchedulePlannerService planner) {
+            CreditGapService credits, CourseReviewService reviews, SchedulePlannerService planner,
+            com.first.aikb.qa.QaMetricsService metrics) {
         this.sections = sections;
         this.retrieval = retrieval;
         this.chunkIndex = chunkIndex;
         this.credits = credits;
         this.reviews = reviews;
         this.planner = planner;
+        this.metrics = metrics;
     }
 
     /**
@@ -59,11 +62,16 @@ public class SmartQaService {
 
     public Map<String, Object> answer(String question, String term, List<Long> enrolled,
                                             long studentId, String majorCode) {
+        long started = System.nanoTime();
+        long routeStarted = started;
         var result = new LinkedHashMap<String, Object>();
         result.put("question", question);
-        result.put("route", route(question));
+        String routeName = route(question);
+        long routeMs = (System.nanoTime() - routeStarted) / 1_000_000;
+        result.put("route", routeName);
 
-        switch (String.valueOf(result.get("route"))) {
+        long workStarted = System.nanoTime();
+        switch (routeName) {
             case "sections-with-seats" -> result.put("data", sections.withSeats(term, 1, 8));
             case "sections-without-conflict" -> result.put("data", sections.withoutConflict(term, enrolled, 8));
             case "sections-search" -> result.put("data", sections.search(term, keywordOf(question), 8));
@@ -80,6 +88,12 @@ public class SmartQaService {
                 result.put("indexSize", chunkIndex.size());
             }
         }
+        long workMs = (System.nanoTime() - workStarted) / 1_000_000;
+        long totalMs = (System.nanoTime() - started) / 1_000_000;
+        // 文档检索要向量化，结构化查询不要——分开记才能看出成本差在哪
+        boolean documents = "documents".equals(routeName);
+        metrics.record(studentId, question, routeName, totalMs,
+                documents ? workMs : 0, documents ? workMs : 0, documents ? 0 : workMs, 0, 0);
         return result;
     }
 

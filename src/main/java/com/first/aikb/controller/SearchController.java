@@ -26,13 +26,26 @@ public class SearchController {
     private final ObjectProvider<ElasticsearchService> elasticsearchProvider;
     private final ObjectProvider<HybridRetrievalService> hybridProvider;
     private final com.first.aikb.search.SentenceWindowExpander windowExpander;
+    private final com.first.aikb.search.DocVisibilityService visibility;
+    private final com.first.aikb.common.CurrentUser currentUser;
 
     @GetMapping("/search")
-    public Result<List<SearchHit>> search(@RequestParam("q") String q, @RequestParam(value = "topK", defaultValue = "3") int topK){
-        if(q == null || q.isBlank()){
+    public Result<List<SearchHit>> search(@RequestParam("q") String q,
+            @RequestParam(value = "topK", defaultValue = "3") int topK) {
+        // 用户身份来自认证上下文，不接受请求参数覆盖
+        long userId = currentUser.id();
+        if (q == null || q.isBlank()) {
             throw new IllegalArgumentException("q 不能为空");
         }
-        return Result.ok(windowExpander.expand(retrievalService.search(q, topK)));
+        // 可见性过滤在检索阶段完成，不在这里裁剪结果
+        var allowed = visibility.visibleDocIds(userId);
+        List<SearchHit> hits = (retrievalService instanceof ChunkIndex index && allowed != null)
+                ? index.search(q, topK, allowed)
+                : retrievalService.search(q, topK);
+        if (allowed != null) {
+            hits = hits.stream().filter(hit -> allowed.contains(hit.docId())).toList();
+        }
+        return Result.ok(windowExpander.expand(hits));
     }
 
     /**

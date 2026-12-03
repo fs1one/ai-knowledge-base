@@ -16,10 +16,20 @@ import org.springframework.web.multipart.MultipartFile;
 public class DocController {
 
     private final DocService docService;
+    private final com.first.aikb.search.DocVisibilityService visibilityService;
 
     @PostMapping("/upload")
     public Result<Long> upload(@RequestParam("file")MultipartFile file){
         return Result.ok(docService.upload(file));
+    }
+
+    public record VisibilityRequest(String visibility, Long teamId) {}
+
+    @PutMapping("/{id}/visibility")
+    public Result<String> setVisibility(@PathVariable("id") long docId,
+            @RequestBody VisibilityRequest request) {
+        visibilityService.update(docId, request.visibility(), request.teamId());
+        return Result.ok("ok");
     }
 
     @PostMapping("/{id}/replace")

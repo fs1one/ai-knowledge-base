@@ -93,7 +93,23 @@ public class ChunkIndex implements RetrievalService {
         return knowledgeBaseLock.read(() -> searchLocked(question, topK));
     }
 
+    /**
+     * 带可见性过滤的检索。
+     * <p>
+     * 过滤发生在<b>打分阶段</b>而不是取完 topK 再裁剪——否则前 k 条会被无权文档占满，
+     * 用户实际能看到的条数远少于 topK。
+     *
+     * @param allowedDocIds 可见文档集合；null 表示全部可见
+     */
+    public List<SearchHit> search(String question, int topK, java.util.Set<Long> allowedDocIds) {
+        return knowledgeBaseLock.read(() -> searchLocked(question, topK, allowedDocIds));
+    }
+
     private List<SearchHit> searchLocked(String question, int topK) {
+        return searchLocked(question, topK, null);
+    }
+
+    private List<SearchHit> searchLocked(String question, int topK, java.util.Set<Long> allowedDocIds) {
         List<Entry> snapshot = this.entries;
         if(snapshot.isEmpty()){
             return List.of();
@@ -103,6 +119,9 @@ public class ChunkIndex implements RetrievalService {
 
         List<Scored> scored = new ArrayList<>(snapshot.size());
         for(Entry e : snapshot){
+            if(allowedDocIds != null && !allowedDocIds.contains(e.docId())){
+                continue;
+            }
             double dot = 0;
             float[] v = e.vector();
             int len = Math.min(q.length, v.length);

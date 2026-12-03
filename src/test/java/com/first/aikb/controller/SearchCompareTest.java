@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -43,8 +44,11 @@ class SearchCompareTest {
         ObjectProvider<HybridRetrievalService> hybridProvider = mock(ObjectProvider.class);
         when(hybridProvider.getIfAvailable()).thenReturn(hybridPresent ? hybrid : null);
 
+        var expander = mock(com.first.aikb.search.SentenceWindowExpander.class);
+        when(expander.expand(any())).thenAnswer(inv -> inv.getArgument(0));
+
         return new SearchController(mock(RetrievalService.class), index, mock(IndexService.class),
-                esProvider, hybridProvider);
+                esProvider, hybridProvider, expander);
     }
 
     @Test

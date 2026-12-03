@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.first.aikb.chunk.ChunkWriter;
 import com.first.aikb.chunk.FixedSizeChunker;
 import com.first.aikb.chunk.ParagraphChunker;
+import com.first.aikb.chunk.SentenceChunker;
 import com.first.aikb.entity.Chunk;
 import com.first.aikb.entity.Doc;
 import com.first.aikb.mapper.ChunkMapper;
@@ -36,7 +37,7 @@ import java.util.UUID;
 public class DocServiceImpl implements DocService {
     private static final Logger log = LoggerFactory.getLogger(DocServiceImpl.class);
     private static final Set<String> ALLOWED = Set.of("md", "txt", "pdf");
-    private static final Set<String> STRATEGIES = Set.of("fixed", "paragraph");
+    private static final Set<String> STRATEGIES = Set.of("fixed", "paragraph", "sentence");
     private static final int CHUNK_SIZE = 400;
     private static final int CHUNK_OVERLAP = 100;
 
@@ -212,6 +213,9 @@ public class DocServiceImpl implements DocService {
     }
 
     private List<String> splitText(String text, String mode, int size) {
+        if ("sentence".equals(mode)) {
+            return SentenceChunker.split(text);
+        }
         return "fixed".equals(mode)
                 ? FixedSizeChunker.split(text, size, CHUNK_OVERLAP)
                 : ParagraphChunker.split(text, size, CHUNK_OVERLAP);
@@ -269,7 +273,7 @@ public class DocServiceImpl implements DocService {
     private String normalizeStrategy(String raw) {
         String mode = raw == null || raw.isBlank() ? "paragraph" : raw.trim().toLowerCase(Locale.ROOT);
         if (!STRATEGIES.contains(mode)) {
-            throw new IllegalArgumentException("不支持的切分策略：" + raw + "（可选 fixed / paragraph）");
+            throw new IllegalArgumentException("不支持的切分策略：" + raw + "（可选 fixed / paragraph / sentence）");
         }
         return mode;
     }

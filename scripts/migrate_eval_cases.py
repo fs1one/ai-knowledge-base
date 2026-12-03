@@ -38,6 +38,8 @@ def main():
     ap.add_argument("--json", default="docs/policy-lookup/qa-eval-cases.json")
     ap.add_argument("--port", type=int, default=3308)
     ap.add_argument("--password", default="aikb-local-only")
+    ap.add_argument("--strategy", default="paragraph")
+    args = ap.parse_args()
     args = ap.parse_args()
 
     with open(args.json, encoding="utf-8") as f:
@@ -51,7 +53,7 @@ def main():
         expected = ""
         if anchor:
             rows = sql(
-                f"SELECT id, LEFT(content, 60) FROM chunk WHERE content LIKE '%{esc(anchor)}%' ORDER BY id LIMIT 1;",
+                f"SELECT id, LEFT(content, 60) FROM chunk WHERE strategy='{args.strategy}' AND content LIKE '%{esc(anchor)}%' ORDER BY id LIMIT 1;",
                 args.port, args.password)
             if rows:
                 expected = rows[0][0]

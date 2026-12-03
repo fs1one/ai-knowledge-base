@@ -25,13 +25,14 @@ public class SearchController {
     /** 下面两个只在 hybrid profile（ES 启用）下装配，用 ObjectProvider 避免强制依赖。 */
     private final ObjectProvider<ElasticsearchService> elasticsearchProvider;
     private final ObjectProvider<HybridRetrievalService> hybridProvider;
+    private final com.first.aikb.search.SentenceWindowExpander windowExpander;
 
     @GetMapping("/search")
     public Result<List<SearchHit>> search(@RequestParam("q") String q, @RequestParam(value = "topK", defaultValue = "3") int topK){
         if(q == null || q.isBlank()){
             throw new IllegalArgumentException("q 不能为空");
         }
-        return Result.ok(retrievalService.search(q, topK));
+        return Result.ok(windowExpander.expand(retrievalService.search(q, topK)));
     }
 
     /**
@@ -46,16 +47,16 @@ public class SearchController {
             throw new IllegalArgumentException("q 不能为空");
         }
         Map<String, List<SearchHit>> modes = new LinkedHashMap<>();
-        modes.put("vector", chunkIndex.search(q, topK));
+        modes.put("vector", windowExpander.expand(chunkIndex.search(q, topK)));
 
         ElasticsearchService es = elasticsearchProvider.getIfAvailable();
         HybridRetrievalService hybrid = hybridProvider.getIfAvailable();
         if (es != null && es.enabled()) {
-            modes.put("bm25", es.search(q, topK));
+            modes.put("bm25", windowExpander.expand(es.search(q, topK)));
         }
         if (hybrid != null) {
             // 与线上检索完全同一条路径（内部 RRF 融合，含 ES 故障降级）。
-            modes.put("rrf", hybrid.search(q, topK));
+            modes.put("rrf", windowExpander.expand(hybrid.search(q, topK)));
         }
         return Result.ok(modes);
     }

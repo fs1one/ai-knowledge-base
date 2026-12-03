@@ -46,7 +46,7 @@ public class IndexService {
     }
 
     private RebuildResult rebuildLocked(String strategy) {
-        if (!"fixed".equals(strategy) && !"paragraph".equals(strategy)) {
+        if (!"fixed".equals(strategy) && !"paragraph".equals(strategy) && !"sentence".equals(strategy)) {
             throw new IllegalArgumentException("strategy 只支持 fixed / paragraph");
         }
         long start = System.currentTimeMillis();

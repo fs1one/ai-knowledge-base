@@ -6,8 +6,13 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
 import java.util.Map;
+import java.util.List;
 
 public interface ChunkMapper extends BaseMapper<Chunk> {
+
+    /** ES 是派生索引；只允许当前主库中仍有效的块参与 BM25 候选集。 */
+    @Select("SELECT c.id FROM chunk c JOIN doc d ON d.id = c.doc_id WHERE d.status = 2")
+    List<Long> selectSearchableChunkIds();
 
     @Select("""
             SELECT COUNT(*) AS chunkCount,

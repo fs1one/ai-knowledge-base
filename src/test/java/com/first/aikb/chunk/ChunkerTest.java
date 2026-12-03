@@ -25,6 +25,25 @@ class ChunkerTest {
     }
 
     @Test
+    void paragraphChunkerKeepsPdfPagesInSeparateChunksForPreciseSources() {
+        List<String> result = ParagraphChunker.split(
+                "[PDF 第 1 页]\n\n课程目标：掌握基础知识。\n\n[PDF 第 2 页]\n\n考核方式：期末考试。", 400, 100);
+        assertEquals(2, result.size());
+        assertTrue(result.get(0).contains("[PDF 第 1 页]"));
+        assertTrue(!result.get(0).contains("[PDF 第 2 页]"));
+        assertTrue(result.get(1).contains("[PDF 第 2 页]"));
+    }
+
+    @Test
+    void longPdfPagesRepeatPageMarkerAcrossEverySplit() {
+        String body = "assessmentmethod ".repeat(80);
+        List<String> result = ParagraphChunker.split("[PDF 第 9 页]\n\n" + body, 120, 20);
+        assertTrue(result.size() > 1);
+        assertTrue(result.stream().allMatch(piece -> piece.startsWith("[PDF 第 9 页] ")));
+        assertTrue(result.stream().allMatch(piece -> piece.codePointCount(0, piece.length()) <= 120));
+    }
+
+    @Test
     void paragraphChunkerFallsBackForOversizedParagraph() {
         List<String> result = ParagraphChunker.split("abcdefgh", 3, 1);
         assertEquals(List.of("abc", "cde", "efg", "gh"), result);

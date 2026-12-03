@@ -9,37 +9,35 @@ import com.first.aikb.entity.Chunk;
 import com.first.aikb.entity.Doc;
 import com.first.aikb.mapper.ChunkMapper;
 import com.first.aikb.mapper.DocMapper;
+import com.first.aikb.parser.DocumentParser;
 import com.first.aikb.search.ChunkIndex;
 import com.first.aikb.search.ElasticsearchService;
-import com.first.aikb.parser.DocumentParser;
+import com.first.aikb.search.KnowledgeBaseLock;
 import com.first.aikb.service.DocService;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class DocServiceImpl implements DocService {
-
     private static final Logger log = LoggerFactory.getLogger(DocServiceImpl.class);
-
-    // 只开放真正有解析器的格式；允许 PDF 上传却在解析时失败会制造无效文档。
-    private static final Set<String> ALLOWED = Set.of("md", "txt");
-
+    private static final Set<String> ALLOWED = Set.of("md", "txt", "pdf");
+    private static final Set<String> STRATEGIES = Set.of("fixed", "paragraph");
     private static final int CHUNK_SIZE = 400;
-
     private static final int CHUNK_OVERLAP = 100;
 
     private final DocMapper docMapper;
@@ -48,187 +46,238 @@ public class DocServiceImpl implements DocService {
     private final List<DocumentParser> parsers;
     private final ChunkIndex chunkIndex;
     private final ElasticsearchService elasticsearchService;
+    private final KnowledgeBaseLock knowledgeBaseLock;
+    private final TransactionTemplate transactions;
 
     @Value("${app.upload-dir}")
     private String uploadDir;
 
     @Override
-    public Long upload(MultipartFile file){
-        if(file == null || file.isEmpty()){
-            throw new IllegalArgumentException("文件为空");
-        }
-
-        String originName = file.getOriginalFilename();
-        if (originName == null || originName.isBlank()) {
-            throw new IllegalArgumentException("文件名不能为空");
-        }
-        // 浏览器可能带完整路径，只保留最后一段，避免名称泄露本机目录。
-        originName = originName.replace('\\', '/');
-        originName = originName.substring(originName.lastIndexOf('/') + 1);
-        String suffix = suffixOf(originName);
-        if(!ALLOWED.contains(suffix)){
-            throw new IllegalArgumentException("不支持的文件类型：" + suffix);
-        }
-
-        File dir = new File(uploadDir).getAbsoluteFile();
-        if(!dir.exists() && !dir.mkdirs()){
-            throw new IllegalStateException("无法创建上传目录：" + dir);
-        }
-
-        String storedName = UUID.randomUUID().toString().replace("-", "") + "." + suffix;
-        try{
-            file.transferTo(new File(dir, storedName));
-        } catch (IOException e){
-            throw new IllegalStateException("文件保存失败", e);
-        }
-
-
-        Doc doc = new Doc();
-        doc.setUserId(1L);
-        doc.setName(originName);
-        // 必须存磁盘文件名：解析时要用它拼出 uploadDir/stored_name，不存就永远找不到文件
-        doc.setStoredName(storedName);
-        doc.setSize(file.getSize());
-        doc.setChunkCount(0);
-        doc.setStatus(0);
+    public Long upload(MultipartFile file) {
+        SavedFile saved = save(file);
         try {
-            docMapper.insert(doc);
-            return doc.getId();
+            return knowledgeBaseLock.write(() -> transactions.execute(status -> {
+                Doc doc = new Doc();
+                doc.setUserId(1L); // 当前单用户；不能将客户端传入的 userId 当作授权依据。
+                doc.setName(saved.name());
+                doc.setStoredName(saved.storedName());
+                doc.setSize(saved.size());
+                doc.setStrategy("paragraph");
+                doc.setChunkCount(0);
+                doc.setStatus(0);
+                docMapper.insert(doc);
+                return doc.getId();
+            }));
         } catch (RuntimeException e) {
-            // 数据库失败时清理刚上传的孤儿文件，避免磁盘和 doc 表长期不一致。
-            try {
-                Files.deleteIfExists(uploadDir().resolve(storedName));
-            } catch (IOException cleanupError) {
-                log.error("数据库写入失败后清理上传文件也失败：{}", storedName, cleanupError);
-            }
+            removeFile(saved.storedName());
             throw e;
         }
     }
 
-    private static final Set<String> STRATEGIES = Set.of("fixed", "paragraph");
+    @Override
+    public ReplacementResult replace(Long docId, MultipartFile file, String strategy) {
+        String mode = normalizeStrategy(strategy);
+        return knowledgeBaseLock.write(() -> {
+            Doc old = requireDocument(docId);
+            SavedFile saved = save(file);
+            List<String> pieces;
+            try {
+                // 准备失败时不改元数据、不删块、不驱逐旧索引，旧资料仍可使用。
+                pieces = split(saved.name(), resolveFile(saved.storedName()), mode);
+                Doc replacement = new Doc();
+                replacement.setId(docId);
+                replacement.setName(saved.name());
+                replacement.setStoredName(saved.storedName());
+                replacement.setSize(saved.size());
+                transactions.executeWithoutResult(status -> chunkWriter.replaceDocument(replacement, mode, pieces));
+            } catch (RuntimeException e) {
+                removeFile(saved.storedName());
+                throw e;
+            }
+            // execute 返回时事务已提交；写锁仍持有，其他检索/重建看不到中间状态。
+            invalidate(docId);
+            removeFile(old.getStoredName());
+            return new ReplacementResult(docId, pieces.size(), true);
+        });
+    }
 
     @Override
-    public int parse(Long docId, String strategy){
+    public int parse(Long docId, String strategy) {
         String mode = normalizeStrategy(strategy);
-
-        Doc doc = docMapper.selectById(docId);
-        if(doc == null){
-            throw new IllegalArgumentException("文档不存在：" + docId);
-        }
-        if(doc.getStoredName() == null || doc.getStoredName().isBlank()){
-            throw new IllegalStateException("文档缺少 stored_name, 无法定位磁盘文件");
-        }
-
-        String suffix = suffixOf(doc.getName());
-        DocumentParser parser = parsers.stream()
-                .filter(p -> p.supports(suffix))
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("暂不支持解析该类型：" + suffix));
-
-        Path file = uploadDir().resolve(doc.getStoredName());
-        if(!Files.exists(file)){
-            throw new IllegalStateException("磁盘文件不存在：" + file);
-        }
-
-        updateStatus(docId, 1);
-
-        try{
-            String text = parser.parse(file);
-
-            List<String> pieces = "fixed".equals(mode)
-                    ? FixedSizeChunker.split(text, CHUNK_SIZE, CHUNK_OVERLAP)
-                    : ParagraphChunker.split(text, CHUNK_SIZE, CHUNK_OVERLAP);
-
-            if(pieces.isEmpty()){
-                throw new IllegalStateException("解析结果为空：文件里没可切分的正文");
+        return knowledgeBaseLock.write(() -> {
+            Doc doc = requireDocument(docId);
+            List<String> pieces;
+            try {
+                pieces = split(doc.getName(), resolveFile(doc.getStoredName()), mode);
+                transactions.executeWithoutResult(status -> chunkWriter.replaceAll(docId, mode, pieces));
+            } catch (RuntimeException e) {
+                // 重解析失败保留已发布版本的状态；首次解析失败才记为失败。
+                if (!Integer.valueOf(2).equals(doc.getStatus())) {
+                    docMapper.update(null, new LambdaUpdateWrapper<Doc>()
+                            .eq(Doc::getId, docId).set(Doc::getStatus, 3));
+                }
+                throw e;
             }
-
-            chunkWriter.replaceAll(docId, mode, pieces);
-            // 新块尚未向量化，但旧块必须立刻失效，否则会继续检索到已删除内容。
-            chunkIndex.evictDocument(docId);
+            invalidate(docId);
             return pieces.size();
-        } catch (IOException e){
-            updateStatus(docId, 3);
-            throw new IllegalStateException("读取文件夹失败：" + e.getMessage(), e);
-        } catch (RuntimeException e){
-            updateStatus(docId, 3);
-            log.warn("解析失败 docId={} strategy={}: {}", docId, mode, e.getMessage());
-            throw e;
-        }
+        });
     }
 
     @Override
     public List<Doc> list() {
-        return docMapper.selectList(new LambdaQueryWrapper<Doc>().orderByDesc(Doc::getId));
+        return knowledgeBaseLock.read(() -> docMapper.selectList(
+                new LambdaQueryWrapper<Doc>().orderByDesc(Doc::getId)));
     }
 
     @Override
     public List<Chunk> chunks(Long docId, String strategy) {
-        if (docMapper.selectById(docId) == null) {
-            throw new IllegalArgumentException("文档不存在：" + docId);
-        }
-        LambdaQueryWrapper<Chunk> query = new LambdaQueryWrapper<Chunk>()
-                .eq(Chunk::getDocId, docId)
-                .orderByAsc(Chunk::getSeq);
-        if (strategy != null && !strategy.isBlank()) {
-            query.eq(Chunk::getStrategy, normalizeStrategy(strategy));
-        }
-        return chunkMapper.selectList(query);
+        return knowledgeBaseLock.read(() -> {
+            requireDocument(docId);
+            LambdaQueryWrapper<Chunk> query = new LambdaQueryWrapper<Chunk>()
+                    .eq(Chunk::getDocId, docId).orderByAsc(Chunk::getSeq);
+            if (strategy != null && !strategy.isBlank()) {
+                query.eq(Chunk::getStrategy, normalizeStrategy(strategy));
+            }
+            return chunkMapper.selectList(query);
+        });
     }
 
     @Override
-    @Transactional
     public void delete(Long docId) {
-        Doc doc = docMapper.selectById(docId);
-        if (doc == null) {
-            throw new IllegalArgumentException("文档不存在：" + docId);
-        }
-        chunkMapper.delete(new LambdaQueryWrapper<Chunk>().eq(Chunk::getDocId, docId));
-        docMapper.deleteById(docId);
+        knowledgeBaseLock.write(() -> {
+            Doc doc = requireDocument(docId);
+            transactions.executeWithoutResult(status -> {
+                chunkMapper.delete(new LambdaQueryWrapper<Chunk>().eq(Chunk::getDocId, docId));
+                if (docMapper.deleteById(docId) != 1) {
+                    throw new IllegalStateException("文档删除失败：" + docId);
+                }
+            });
+            invalidate(docId);
+            removeFile(doc.getStoredName());
+            return null;
+        });
+    }
+
+    private void invalidate(Long docId) {
         chunkIndex.evictDocument(docId);
         try {
             elasticsearchService.deleteDocument(docId);
         } catch (RuntimeException e) {
-            // 删除以数据库为准；ES 短暂不可用时保留待重建的孤儿文档，不让用户无法删除。
-            log.warn("文档 {} 已从主库删除，但 ES 清理失败：{}", docId, e.getMessage());
-        }
-        if (doc.getStoredName() != null) {
-            try {
-                Files.deleteIfExists(uploadDir().resolve(doc.getStoredName()));
-            } catch (IOException e) {
-                // 数据已删除而文件清理失败时必须留下路径，方便后续补偿。
-                log.error("文档已删除，但磁盘文件清理失败：{}", doc.getStoredName(), e);
-            }
+            // ES 查询同时以主库有效 chunkId 限定候选集，清理失败也不会召回旧块。
+            log.warn("文档 {} 已变更，ES 清理待重建补偿：{}", docId, e.getMessage());
         }
     }
 
-    private String normalizeStrategy(String raw){
-        if(raw == null || raw.isBlank()){
-            return "paragraph";
+    private Doc requireDocument(Long docId) {
+        Doc doc = docMapper.selectById(docId);
+        if (doc == null) {
+            throw new IllegalArgumentException("文档不存在：" + docId);
         }
-        String mode = raw.trim().toLowerCase();
-        if(!STRATEGIES.contains(mode)){
-            throw new IllegalArgumentException("不支持的切分策略：" + raw + "(可选 fixed / paragraph)");
+        return doc;
+    }
+
+    private List<String> split(String name, Path file, String mode) {
+        String suffix = suffixOf(name);
+        DocumentParser parser = parsers.stream().filter(p -> p.supports(suffix)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("暂不支持解析该类型：" + suffix));
+        try {
+            String text = parser.parse(file);
+            List<String> pieces = "pdf".equals(suffix) ? splitPdf(text, mode)
+                    : splitText(text, mode, CHUNK_SIZE);
+            if (pieces.isEmpty()) {
+                throw new IllegalArgumentException("解析结果为空：文件里没有可切分的正文");
+            }
+            return pieces;
+        } catch (IOException e) {
+            throw new IllegalStateException("读取文档失败：" + e.getMessage(), e);
+        }
+    }
+
+    /** 两种策略都在单页内切分，并为每个块重复标注原 PDF 页码。 */
+    private List<String> splitPdf(String text, String mode) {
+        List<String> pieces = new ArrayList<>();
+        for (String page : text.split("(?m)(?=^\\[PDF 第 \\d+ 页])")) {
+            String trimmed = page.strip();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            int markerEnd = trimmed.indexOf(']') + 1;
+            String prefix = trimmed.substring(0, markerEnd) + " ";
+            int bodySize = CHUNK_SIZE - prefix.codePointCount(0, prefix.length());
+            for (String piece : splitText(trimmed.substring(markerEnd).strip(), mode, bodySize)) {
+                pieces.add(prefix + piece);
+            }
+        }
+        return pieces;
+    }
+
+    private List<String> splitText(String text, String mode, int size) {
+        return "fixed".equals(mode)
+                ? FixedSizeChunker.split(text, size, CHUNK_OVERLAP)
+                : ParagraphChunker.split(text, size, CHUNK_OVERLAP);
+    }
+
+    private SavedFile save(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("文件为空");
+        }
+        String name = file.getOriginalFilename();
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("文件名不能为空");
+        }
+        name = name.replace('\\', '/');
+        name = name.substring(name.lastIndexOf('/') + 1);
+        String suffix = suffixOf(name);
+        if (!ALLOWED.contains(suffix)) {
+            throw new IllegalArgumentException("不支持的文件类型：" + suffix);
+        }
+        String storedName = UUID.randomUUID().toString().replace("-", "") + "." + suffix;
+        Path target = resolveFile(storedName);
+        try {
+            Files.createDirectories(target.getParent());
+            file.transferTo(target);
+            return new SavedFile(name, storedName, file.getSize());
+        } catch (IOException | RuntimeException e) {
+            removeFile(storedName);
+            throw new IllegalStateException("文件保存失败", e);
+        }
+    }
+
+    private Path resolveFile(String storedName) {
+        if (storedName == null || storedName.isBlank()) {
+            throw new IllegalStateException("文档缺少 stored_name，无法定位磁盘文件");
+        }
+        Path directory = Path.of(uploadDir).toAbsolutePath().normalize();
+        Path file = directory.resolve(storedName).normalize();
+        if (!file.startsWith(directory) || file.equals(directory)) {
+            throw new IllegalStateException("文档存储路径无效");
+        }
+        return file;
+    }
+
+    private void removeFile(String storedName) {
+        if (storedName == null) {
+            return;
+        }
+        try {
+            Files.deleteIfExists(resolveFile(storedName));
+        } catch (IOException | RuntimeException e) {
+            log.error("磁盘文件清理失败：{}", storedName, e);
+        }
+    }
+
+    private String normalizeStrategy(String raw) {
+        String mode = raw == null || raw.isBlank() ? "paragraph" : raw.trim().toLowerCase(Locale.ROOT);
+        if (!STRATEGIES.contains(mode)) {
+            throw new IllegalArgumentException("不支持的切分策略：" + raw + "（可选 fixed / paragraph）");
         }
         return mode;
     }
 
-    private void updateStatus(Long docId, int status){
-        docMapper.update(null, new LambdaUpdateWrapper<Doc>()
-                .eq(Doc::getId, docId)
-                .set(Doc::getStatus, status));
+    private String suffixOf(String name) {
+        return name == null || name.lastIndexOf('.') < 0 ? ""
+                : name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
     }
 
-    private Path uploadDir(){
-        return new File(uploadDir).getAbsoluteFile().toPath();
-    }
-
-    private String suffixOf(String name){
-        if(name == null || name.lastIndexOf(".") < 0){
-            return "";
-        }
-        return name.substring(name.lastIndexOf(".") + 1).toLowerCase();
-    }
-
-
+    private record SavedFile(String name, String storedName, long size) {}
 }

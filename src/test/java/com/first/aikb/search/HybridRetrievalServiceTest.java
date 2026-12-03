@@ -30,6 +30,14 @@ class HybridRetrievalServiceTest {
         assertEquals(1, fused.size());
     }
 
+    @Test
+    void snippetKeepsPdfPageAndMovesToTheMatchedText() {
+        String chunk = "[PDF 第 86 页] " + "course table header ".repeat(10) + "4124G1012 Data Structures";
+        SearchHit hit = SearchHit.of(1L, 2L, "paragraph", 0, 0.9, chunk, "4124G1012");
+        assertTrue(hit.snippet().startsWith("[PDF 第 86 页]"));
+        assertTrue(hit.snippet().contains("4124G1012"));
+    }
+
     private static SearchHit hit(long id) {
         return SearchHit.of(id, 7L, "paragraph", 0, 0.5, "内容" + id);
     }

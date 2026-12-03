@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>知库 · 本地 AI 知识库</title>
+  <title>校务查 · 湖南理工大学资料助手</title>
   <style>
     :root{--bg:#090d12;--panel:#10161e;--panel2:#141c26;--line:#263241;--text:#e8eef5;--muted:#8d9bad;--accent:#76e4c3;--accent2:#76a9fa;--danger:#ff8f98;--warn:#f5c978;--radius:16px}
     *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(900px 460px at 8% -10%,#173a38 0,transparent 65%),radial-gradient(760px 420px at 100% 0,#172d49 0,transparent 62%),var(--bg);color:var(--text);font:14px/1.65 Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
@@ -25,40 +25,42 @@
 <body>
 <div class="shell">
   <header class="topbar">
-    <div class="brand"><span class="mark" aria-hidden="true"></span><span>知库 / AI KNOWLEDGE BASE</span></div>
+    <div class="brand"><span class="mark" aria-hidden="true"></span><span>校务查 / HNIST STUDY DESK</span></div>
     <div class="connection" id="connection" role="status"><span class="dot"></span><span id="connectionText">正在连接本地服务</span></div>
   </header>
   <section class="hero">
-    <div><div class="eyebrow">Private · Local · Traceable</div><h1>让文档成为可追问的知识。</h1><p>上传、切分、检索、生成，每一步都有据可查。</p></div>
+    <div><div class="eyebrow">湖南理工大学 · 教务规定与课程资料</div><h1>查清规则，也查到原文。</h1><p>围绕教务通知、培养方案和课程大纲提问；无法确认时保留出处，缺资料时明确告知。</p></div>
     <span class="local-tag">本地模型 · 数据不出设备</span>
   </section>
   <main class="workspace">
     <section class="panel" aria-labelledby="ingestTitle">
-      <div class="panel-head"><h2 id="ingestTitle">知识入库</h2><span class="index-badge" id="indexBadge">索引 — 块</span></div>
+      <div class="panel-head"><h2 id="ingestTitle">教务资料</h2><span class="index-badge" id="indexBadge">索引 — 块</span></div>
       <div class="ingest-body">
         <div class="steps" aria-label="入库进度">
           <span class="step active" id="step1">选择</span><span class="step" id="step2">上传</span><span class="step" id="step3">解析</span><span class="step" id="step4">重建</span>
         </div>
         <label class="drop" id="dropzone">
-          <input id="fileInput" type="file" accept=".txt,.md,text/plain,text/markdown">
-          <strong>拖入文档，或点击选择</strong><span>支持 UTF-8 编码的 TXT / MD，最大 10 MB</span>
+          <input id="fileInput" type="file" accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown">
+          <strong>添加通知、培养方案或课程大纲</strong><span>优先使用教务处或学院官网发布的原始文件；支持 PDF / TXT / MD，最大 10 MB。扫描版 PDF 暂不支持 OCR</span>
         </label>
         <div class="file-meta" id="fileMeta"><span id="fileName"></span><small id="fileSize"></small></div>
+        <div class="field"><label for="targetDoc">新建或更新资料</label><select id="targetDoc"><option value="">新建资料（保留已有文档）</option></select></div>
+        <div class="actions"><button id="refreshDocsBtn">刷新资料列表</button><button id="deleteDocBtn" disabled>删除选中资料</button></div>
         <div class="field"><label for="strategy">切分策略</label><select id="strategy"><option value="paragraph">段落感知 · paragraph</option><option value="fixed">固定长度 · fixed</option></select></div>
         <div class="actions">
           <button id="uploadBtn" disabled>1. 上传文档</button><button id="parseBtn" disabled>2. 解析切分</button>
           <button class="wide" id="rebuildBtn">3. 重建当前策略索引</button>
         </div>
-        <div class="op-log" id="opLog" role="status" aria-live="polite">先选择文档。上传成功后，按顺序解析并重建索引。</div>
+        <div class="op-log" id="opLog" role="status" aria-live="polite">选择文件后新建资料；更新时先选中已有资料，再上传新版。</div>
       </div>
     </section>
     <section class="panel">
       <div class="panel-head"><h2>知识对话</h2><div class="tabs" role="tablist"><button class="tab active" id="qaTab" role="tab" aria-selected="true">流式问答</button><button class="tab" id="agentTab" role="tab" aria-selected="false">Agent</button></div></div>
       <div class="pane" id="qaPane" role="tabpanel">
         <form id="qaForm">
-          <div class="ask-row"><div class="grow"><label class="label" for="question">向知识库提问</label><textarea id="question" required maxlength="1000" placeholder="例如：这篇文档的核心结论是什么？"></textarea></div><button class="primary" id="askBtn" type="submit">发送问题</button><button class="hidden" id="stopBtn" type="button">停止</button></div>
+          <div class="ask-row"><div class="grow"><label class="label" for="question">问教务规则或课程内容</label><textarea id="question" required maxlength="1000" placeholder="例如：专业选修课的选课说明在哪里发布？这门课的考核方式是什么？"></textarea></div><button class="primary" id="askBtn" type="submit">查资料</button><button class="hidden" id="stopBtn" type="button">停止</button></div>
         </form>
-        <div class="hint">通过 <code>GET /api/qa/stream</code> 接收流式回答；长文本生成可能需要一些时间。</div>
+        <div class="hint">每条检索出处显示原文件名与文本块；PDF 原文保留页码。查询当前学期日期时，请导入对应通知并核对适用学期。</div>
         <div class="answer-box"><div class="answer-head"><h3>回答</h3><span class="elapsed" id="elapsed"></span></div><div class="answer placeholder" id="answer">答案与引用来源会显示在这里。</div><div class="sources" id="qaSources"></div></div>
       </div>
       <div class="pane hidden" id="agentPane" role="tabpanel">
@@ -75,7 +77,7 @@
 (() => {
   "use strict";
   const $ = id => document.getElementById(id);
-  const state = { file: null, docId: null, streamController: null };
+  const state = { file: null, docId: null, streamController: null, ingesting: false };
   let toastTimer;
 
   function notify(message, error = false) {
@@ -117,8 +119,8 @@
     return (bytes / 1024 / 1024).toFixed(1) + " MB";
   }
   function selectFile(file) {
-    if (!file) return;
-    if (!/\.(txt|md)$/i.test(file.name)) { notify("仅支持 TXT 或 MD 文件", true); return; }
+    if (!file || state.ingesting) return;
+    if (!/\.(txt|md|pdf)$/i.test(file.name)) { notify("仅支持 PDF、TXT 或 MD 文件", true); return; }
     if (file.size > 10 * 1024 * 1024) { notify("文件超过 10 MB 限制", true); return; }
     state.file = file;
     state.docId = null;
@@ -128,7 +130,7 @@
     $("uploadBtn").disabled = false;
     $("parseBtn").disabled = true;
     setStage(1);
-    operation("文档已选择，尚未上传。点击“上传文档”继续。");
+    operation($("targetDoc").value ? "新版文件已选择，点击“更新并建立索引”替换选中资料。" : "文档已选择，尚未上传。点击“上传文档”继续。");
   }
   $("fileInput").addEventListener("change", event => selectFile(event.target.files[0]));
   ["dragenter", "dragover"].forEach(type => $("dropzone").addEventListener(type, event => {
@@ -139,35 +141,88 @@
   }));
   $("dropzone").addEventListener("drop", event => selectFile(event.dataTransfer.files[0]));
 
-  $("uploadBtn").addEventListener("click", () => {
+  function ingestControls() {
+    ["fileInput", "targetDoc", "strategy", "refreshDocsBtn", "rebuildBtn"].forEach(id => $(id).disabled = state.ingesting);
+    $("uploadBtn").disabled = state.ingesting || !state.file;
+    $("parseBtn").disabled = state.ingesting || !state.docId;
+    $("deleteDocBtn").disabled = state.ingesting || !$("targetDoc").value;
+    $("uploadBtn").textContent = $("targetDoc").value ? "更新并建立索引" : "1. 上传文档";
+  }
+  async function ingest(action) {
+    if (state.ingesting) return;
+    state.ingesting = true;
+    ingestControls();
+    try { await action(); }
+    catch (error) { operation(error.message, "error"); }
+    finally { state.ingesting = false; ingestControls(); refreshStatus(); }
+  }
+  async function refreshDocuments() {
+    const docs = await api("/api/doc");
+    const selected = $("targetDoc").value;
+    $("targetDoc").replaceChildren(new Option("新建资料（保留已有文档）", ""));
+    for (const doc of docs) {
+      $("targetDoc").appendChild(new Option(`${doc.name} · #${doc.id} · ${doc.chunkCount} 块`, String(doc.id)));
+    }
+    if (docs.some(doc => String(doc.id) === selected)) $("targetDoc").value = selected;
+    ingestControls();
+  }
+  $("targetDoc").addEventListener("change", () => {
+    state.docId = null;
+    ingestControls();
+    operation($("targetDoc").value ? "已选中现有资料。选择新版文件后点击“更新并建立索引”；文档编号会保留。" : "新建资料：选择文件后按顺序上传、解析、重建索引。");
+  });
+  $("refreshDocsBtn").addEventListener("click", () => ingest(refreshDocuments));
+  $("uploadBtn").addEventListener("click", () => ingest(async () => {
     if (!state.file) return;
+    const target = $("targetDoc").value;
+    const strategy = $("strategy").value;
     const form = new FormData();
     form.append("file", state.file);
-    busy($("uploadBtn"), api("/api/doc/upload", { method: "POST", body: form }), "上传中…").then(data => {
-      const id = typeof data === "object" ? data?.id : data;
-      if (!Number.isFinite(Number(id))) throw new Error("后端未返回有效文档 ID");
-      state.docId = Number(id);
-      $("parseBtn").disabled = false;
+    operation(target ? "正在保存并解析新版资料…" : "正在上传文档…");
+    const data = await api(target ? `/api/doc/${target}/replace?strategy=${encodeURIComponent(strategy)}` : "/api/doc/upload", { method: "POST", body: form });
+    const id = target ? data?.docId : data;
+    if (!Number.isFinite(Number(id))) throw new Error("后端未返回有效文档 ID");
+    state.docId = Number(id);
+    if (target) {
+      setStage(3);
+      operation(`资料 #${id} 已更新，旧内容已退出检索。正在建立新版索引…`);
+      try {
+        await api(`/api/index/rebuild?strategy=${encodeURIComponent(strategy)}`, { method: "POST" });
+        setStage(4);
+        operation(`资料更新完成，文档 #${id}，${data.chunkCount} 个文本块。新版已可检索。`, "success");
+      } catch (error) {
+        operation(`资料 #${id} 已更新；索引重建未完成：${error.message}\n旧内容已退出检索。点击“重建当前策略索引”重试。`, "error");
+      }
+    } else {
       setStage(2);
-      operation(`上传成功，文档 ID：${state.docId}\n下一步：选择策略并解析切分。`, "success");
-    }).catch(error => operation("上传失败：" + error.message, "error"));
-  });
-  $("parseBtn").addEventListener("click", () => {
+      operation(`上传成功，文档 ID：${id}\n下一步：选择策略并解析切分。`, "success");
+    }
+    await refreshDocuments();
+  }));
+  $("parseBtn").addEventListener("click", () => ingest(async () => {
     if (!state.docId) return;
     const strategy = $("strategy").value;
-    busy($("parseBtn"), api(`/api/doc/${state.docId}/parse?strategy=${encodeURIComponent(strategy)}`, { method: "POST" }), "解析中…").then(data => {
-      const count = typeof data === "object" ? data?.chunks ?? data?.count : data;
-      setStage(3);
-      operation(`解析完成，共 ${Number.isFinite(Number(count)) ? count : "若干"} 个文本块。\n下一步：重建 ${strategy} 索引后才能检索。`, "success");
-    }).catch(error => operation("解析失败：" + error.message, "error"));
-  });
-  $("rebuildBtn").addEventListener("click", () => {
+    const count = await api(`/api/doc/${state.docId}/parse?strategy=${encodeURIComponent(strategy)}`, { method: "POST" });
+    setStage(3);
+    operation(`解析完成，共 ${count} 个文本块。\n下一步：重建 ${strategy} 索引后才能检索。`, "success");
+    await refreshDocuments();
+  }));
+  $("rebuildBtn").addEventListener("click", () => ingest(async () => {
     const strategy = $("strategy").value;
-    busy($("rebuildBtn"), api(`/api/index/rebuild?strategy=${encodeURIComponent(strategy)}`, { method: "POST" }), "重建中…").then(data => {
-      setStage(4);
-      operation(`索引重建完成：${data?.chunksIndexed ?? "—"} 块已载入，向量维度 ${data?.dim ?? "—"}，耗时 ${data?.elapsedMs ?? "—"} ms。`, "success");
-      refreshStatus();
-    }).catch(error => operation("重建失败：" + error.message, "error"));
+    operation("正在重建索引…");
+    const data = await api(`/api/index/rebuild?strategy=${encodeURIComponent(strategy)}`, { method: "POST" });
+    setStage(4);
+    operation(`索引重建完成：${data.chunksIndexed} 块已载入，向量维度 ${data.dim}，耗时 ${data.elapsedMs} ms。`, "success");
+  }));
+  $("deleteDocBtn").addEventListener("click", () => {
+    const target = $("targetDoc").value;
+    if (!target || !confirm("删除选中资料及其分块？此操作无法撤销。")) return;
+    ingest(async () => {
+      await api(`/api/doc/${target}`, { method: "DELETE" });
+      state.docId = null;
+      await refreshDocuments();
+      operation(`资料 #${target} 已删除，原文件及检索内容已移除。`, "success");
+    });
   });
   async function refreshStatus() {
     try {
@@ -204,7 +259,7 @@
       item.className = "source";
       const summary = document.createElement("summary");
       const score = Number(source?.score);
-      summary.textContent = `资料 ${source?.index ?? i + 1} · 文档 ${source?.docId ?? "—"} / 块 ${source?.chunkId ?? "—"}`;
+      summary.textContent = `${source?.documentName ?? `资料 ${source?.docId ?? "—"}`} · 块 ${source?.chunkId ?? "—"}`;
       if (Number.isFinite(score)) {
         const badge = document.createElement("span");
         badge.className = "score";
@@ -380,6 +435,7 @@
     });
   });
   refreshStatus();
+  refreshDocuments().catch(error => operation("资料列表加载失败：" + error.message, "error"));
 })();
 </script>
 </body>

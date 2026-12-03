@@ -19,6 +19,16 @@ public class ChunkWriter {
     private final ChunkMapper chunkMapper;
     private final DocMapper docMapper;
 
+    /** 文件换版时清理所有策略，不能让旧文件的另一种切分继续参与重建。 */
+    @Transactional
+    public void replaceDocument(Doc replacement, String strategy, List<String> pieces) {
+        chunkMapper.delete(new LambdaQueryWrapper<Chunk>().eq(Chunk::getDocId, replacement.getId()));
+        if (docMapper.updateById(replacement) != 1) {
+            throw new IllegalStateException("文档更新失败：" + replacement.getId());
+        }
+        replaceAll(replacement.getId(), strategy, pieces);
+    }
+
     @Transactional
     public void replaceAll(Long docId, String strategy, List<String> pieces){
         chunkMapper.delete(new LambdaQueryWrapper<Chunk>()

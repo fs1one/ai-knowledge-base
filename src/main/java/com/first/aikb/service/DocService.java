@@ -9,6 +9,10 @@ import java.util.List;
 public interface DocService {
     Long upload(MultipartFile file);
 
+    ReplacementResult replace(Long docId, MultipartFile file, String strategy);
+
+    record ReplacementResult(Long docId, int chunkCount, boolean needsRebuild) {}
+
     int parse(Long docId, String strategy);
 
     List<Doc> list();

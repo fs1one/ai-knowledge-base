@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.first.aikb.entity.Chunk;
 import com.first.aikb.mapper.ChunkMapper;
+import com.first.aikb.mapper.DocMapper;
 import com.first.aikb.search.RetrievalService;
 import com.first.aikb.search.SearchHit;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
@@ -30,6 +31,7 @@ class QaServiceTest {
 
     private RetrievalService retrievalService;
     private ChunkMapper chunkMapper;
+    private DocMapper docMapper;
     private LlmClient llmClient;
     private QaLogService logService;
     private QaService service;
@@ -40,9 +42,10 @@ class QaServiceTest {
         TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), Chunk.class);
         retrievalService = mock(RetrievalService.class);
         chunkMapper = mock(ChunkMapper.class);
+        docMapper = mock(DocMapper.class);
         llmClient = mock(LlmClient.class);
         logService = mock(QaLogService.class);
-        service = new QaService(retrievalService, chunkMapper, llmClient, logService);
+        service = new QaService(retrievalService, chunkMapper, docMapper, llmClient, logService);
         ReflectionTestUtils.setField(service, "topK", 3);
         ReflectionTestUtils.setField(service, "maxTokens", 128);
         ReflectionTestUtils.setField(service, "maxContextChars", 2000);
@@ -57,6 +60,7 @@ class QaServiceTest {
         when(retrievalService.search("RAG", 3)).thenReturn(List.of(
                 SearchHit.of(9L, 2L, "paragraph", 0, 0.9, chunk.getContent())));
         when(chunkMapper.selectList(any())).thenReturn(List.of(chunk));
+        when(docMapper.selectBatchIds(any())).thenReturn(List.of());
         when(llmClient.chatWithUsage(anyString(), anyInt())).thenReturn(
                 new LlmClient.LlmResponse("RAG 是检索增强生成[1][4]", 12, 8, false));
 
@@ -69,6 +73,28 @@ class QaServiceTest {
         assertTrue(result.answer().contains("未做逐句对齐"));
         assertEquals(12, result.tokenIn());
         verify(logService).record(eq("RAG"), any(QaResult.class));
+        assertEquals("文档 2", result.sources().get(0).documentName());
+    }
+
+    @Test
+    void sourceUsesOfficialDocumentNameWhenAvailable() {
+        Chunk chunk = new Chunk();
+        chunk.setId(9L);
+        chunk.setDocId(2L);
+        chunk.setContent("每学期选课安排略有变动");
+        com.first.aikb.entity.Doc document = new com.first.aikb.entity.Doc();
+        document.setId(2L);
+        document.setName("湖南理工大学选课办理流程.html");
+        when(retrievalService.search("什么时候选课", 3)).thenReturn(List.of(
+                SearchHit.of(9L, 2L, "paragraph", 0, 0.9, chunk.getContent())));
+        when(chunkMapper.selectList(any())).thenReturn(List.of(chunk));
+        when(docMapper.selectBatchIds(any())).thenReturn(List.of(document));
+        when(llmClient.chatWithUsage(anyString(), anyInt())).thenReturn(
+                new LlmClient.LlmResponse("每学期安排可能不同，应以当学期通知为准[1]", 12, 8, false));
+
+        QaResult result = service.ask("什么时候选课");
+
+        assertEquals("湖南理工大学选课办理流程.html", result.sources().get(0).documentName());
     }
 
     @Test
@@ -82,6 +108,20 @@ class QaServiceTest {
     }
 
     @Test
+    void removedChunksBetweenRetrievalAndSourceLoadingRefuseWithoutGenerating() {
+        when(retrievalService.search("已撤下资料", 3)).thenReturn(List.of(
+                SearchHit.of(9L, 2L, "paragraph", 0, 0.9, "旧内容")));
+        when(chunkMapper.selectList(any())).thenReturn(List.of());
+
+        QaResult result = service.ask("已撤下资料");
+
+        assertTrue(result.refused());
+        assertTrue(result.sources().isEmpty());
+        verify(docMapper, never()).selectBatchIds(any());
+        verify(llmClient, never()).chatWithUsage(anyString(), anyInt());
+    }
+
+    @Test
     void retriesOnceWhenJudgeConfirmsSourcesAreSufficient() {
         Chunk chunk = new Chunk();
         chunk.setId(9L);
@@ -90,6 +130,7 @@ class QaServiceTest {
         when(retrievalService.search("问题", 3)).thenReturn(List.of(
                 SearchHit.of(9L, 2L, "paragraph", 0, 0.8, chunk.getContent())));
         when(chunkMapper.selectList(any())).thenReturn(List.of(chunk));
+        when(docMapper.selectBatchIds(any())).thenReturn(List.of());
         when(llmClient.chatWithUsage(anyString(), anyInt()))
                 .thenReturn(new LlmClient.LlmResponse(QaService.REFUSE, 10, 3, false))
                 .thenReturn(new LlmClient.LlmResponse("能", 5, 1, false))
@@ -113,6 +154,7 @@ class QaServiceTest {
         when(retrievalService.search("问题", 3)).thenReturn(List.of(
                 SearchHit.of(9L, 2L, "paragraph", 0, 0.8, chunk.getContent())));
         when(chunkMapper.selectList(any())).thenReturn(List.of(chunk));
+        when(docMapper.selectBatchIds(any())).thenReturn(List.of());
         when(llmClient.chatWithUsage(anyString(), anyInt()))
                 .thenReturn(new LlmClient.LlmResponse(QaService.REFUSE, 10, 3, false))
                 .thenReturn(new LlmClient.LlmResponse("不能", 5, 1, false));

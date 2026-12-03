@@ -25,19 +25,42 @@ public final class ParagraphChunker {
         List<String> paragraphs = toParagraphs(normalized);
 
         StringBuilder buffer = new StringBuilder();
-        for(String para : paragraphs){
-            int paraLen = cpLen(para);
-
-            if(paraLen > size){
+        String activePdfMarker = null;
+        for(String rawPara : paragraphs){
+            String para = rawPara;
+            if (para.startsWith("[PDF 第 ")) {
                 flush(buffer, pieces);
-                pieces.addAll(FixedSizeChunker.split(para, size, overlap));
+                int pageMarkerEnd = para.indexOf(']');
+                if (pageMarkerEnd > 0) {
+                    activePdfMarker = para.substring(0, pageMarkerEnd + 1);
+                    para = para.substring(pageMarkerEnd + 1).strip();
+                    if (para.isEmpty()) {
+                        continue;
+                    }
+                }
+            }
+
+            int prefixLength = activePdfMarker == null ? 0 : cpLen(activePdfMarker) + 1;
+            int paraLen = cpLen(para);
+            int available = size - prefixLength;
+
+            if(paraLen > available){
+                flush(buffer, pieces);
+                int chunkSize = Math.max(1, available);
+                int chunkOverlap = Math.min(overlap, chunkSize - 1);
+                for (String piece : FixedSizeChunker.split(para, chunkSize, chunkOverlap)) {
+                    pieces.add(activePdfMarker == null ? piece : activePdfMarker + " " + piece);
+                }
                 continue;
             }
 
-            if(buffer.length() > 0 && cpLen(buffer.toString()) + 2 + paraLen > size) {
+            int addedLength = paraLen + (buffer.length() == 0 ? prefixLength : 2);
+            if(buffer.length() > 0 && cpLen(buffer.toString()) + addedLength > size) {
                 flush(buffer, pieces);
             }
-            if(buffer.length() > 0){
+            if(buffer.length() == 0 && activePdfMarker != null) {
+                buffer.append(activePdfMarker).append(' ');
+            } else if(buffer.length() > 0) {
                 buffer.append("\n\n");
             }
             buffer.append(para);

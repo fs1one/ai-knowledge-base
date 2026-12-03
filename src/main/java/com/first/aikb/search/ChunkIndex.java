@@ -23,6 +23,7 @@ public class ChunkIndex implements RetrievalService {
 
     private final ChunkMapper chunkMapper;
     private final EmbeddingService embeddingService;
+    private final KnowledgeBaseLock knowledgeBaseLock;
     private final SparseVectorCodec codec = new SparseVectorCodec();
     private final DenseVectorCodec denseVectorCodec = new DenseVectorCodec();
 
@@ -31,7 +32,11 @@ public class ChunkIndex implements RetrievalService {
     private record Entry(Long chunkId, Long docId, String strategy, Integer seq, String content, float[] vector){
     }
 
-    public synchronized int reload(String strategy){
+    public int reload(String strategy) {
+        return knowledgeBaseLock.write(() -> reloadLocked(strategy));
+    }
+
+    private int reloadLocked(String strategy){
 
         String currentModel = embeddingService.modelId();
 
@@ -78,6 +83,10 @@ public class ChunkIndex implements RetrievalService {
     }
     @Override
     public List<SearchHit> search(String question, int topK){
+        return knowledgeBaseLock.read(() -> searchLocked(question, topK));
+    }
+
+    private List<SearchHit> searchLocked(String question, int topK) {
         List<Entry> snapshot = this.entries;
         if(snapshot.isEmpty()){
             return List.of();
@@ -106,14 +115,17 @@ public class ChunkIndex implements RetrievalService {
         for(int i = 0; i < Math.min(k, scored.size()); i++){
             Entry e = scored.get(i).entry();
             hits.add(SearchHit.of(e.chunkId(), e.docId(), e.strategy(), e.seq(), scored.get(i).score(),
-                    e.content()));
+                    e.content(), question));
         }
         return hits;
     }
 
     /** 文档重切分或删除后立即移除旧块，避免数据库已变而内存仍返回旧答案。 */
-    public synchronized void evictDocument(long docId) {
-        entries = entries.stream().filter(entry -> !Long.valueOf(docId).equals(entry.docId())).toList();
+    public void evictDocument(long docId) {
+        knowledgeBaseLock.write(() -> {
+            entries = entries.stream().filter(entry -> !Long.valueOf(docId).equals(entry.docId())).toList();
+            return null;
+        });
     }
 
     public int size(){

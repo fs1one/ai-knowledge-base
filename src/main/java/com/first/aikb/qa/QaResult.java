@@ -27,7 +27,11 @@ public record QaResult(
             Long chunkId,
             Long docId,
             double score,
-            String content
+            String content,
+            String documentName
     ) {
+        public Source(int index, Long chunkId, Long docId, double score, String content) {
+            this(index, chunkId, docId, score, content, "文档 " + docId);
+        }
     }
 }

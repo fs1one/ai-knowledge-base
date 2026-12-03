@@ -1,6 +1,7 @@
 package com.first.aikb.search;
 
 import com.first.aikb.entity.Chunk;
+import com.first.aikb.mapper.ChunkMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -16,6 +17,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 直接调用 Elasticsearch REST API，只承担 BM25 关键词检索；向量仍由原有内存索引负责。
@@ -32,17 +34,22 @@ public class ElasticsearchService {
     private final String index;
     private final HttpClient http;
     private final Duration requestTimeout;
+    private final ChunkMapper chunkMapper;
+    private final KnowledgeBaseLock knowledgeBaseLock;
 
     public ElasticsearchService(
             @Value("${app.elasticsearch.enabled:false}") boolean enabled,
             @Value("${app.elasticsearch.base-url:http://localhost:9200}") String baseUrl,
             @Value("${app.elasticsearch.index:aikb-chunks}") String index,
-            @Value("${app.elasticsearch.timeout-ms:10000}") long timeoutMs) {
+            @Value("${app.elasticsearch.timeout-ms:10000}") long timeoutMs,
+            ChunkMapper chunkMapper, KnowledgeBaseLock knowledgeBaseLock) {
         this.enabled = enabled;
         this.baseUrl = stripTrailingSlash(baseUrl);
         this.index = index;
         this.requestTimeout = Duration.ofMillis(Math.max(1000, timeoutMs));
         this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
+        this.chunkMapper = chunkMapper;
+        this.knowledgeBaseLock = knowledgeBaseLock;
     }
 
     public boolean enabled() {
@@ -82,12 +89,23 @@ public class ElasticsearchService {
     }
 
     public List<SearchHit> search(String question, int topK) {
+        return knowledgeBaseLock.read(() -> searchLocked(question, topK));
+    }
+
+    private List<SearchHit> searchLocked(String question, int topK) {
         if (!enabled) {
+            return List.of();
+        }
+        Set<Long> liveIds = Set.copyOf(chunkMapper.selectSearchableChunkIds());
+        if (liveIds.isEmpty()) {
             return List.of();
         }
         String body = JSON.writeValueAsString(Map.of(
                 "size", Math.max(1, Math.min(topK, 50)),
-                "query", Map.of("match", Map.of("content", question))));
+                "query", Map.of("bool", Map.of(
+                        "must", List.of(Map.of("match", Map.of("content", question))),
+                        "filter", List.of(Map.of("ids", Map.of("values",
+                                liveIds.stream().map(String::valueOf).toList())))))));
         Map<String, Object> response = JSON.readValue(
                 request("POST", "/" + index + "/_search", body, "application/json"), Map.class);
         Map<String, Object> hitsNode = (Map<String, Object>) response.get("hits");
@@ -104,9 +122,13 @@ public class ElasticsearchService {
             if (source == null) {
                 continue;
             }
-            result.add(SearchHit.of(asLong(source.get("chunkId")), asLong(source.get("docId")),
+            Long chunkId = asLong(source.get("chunkId"));
+            if (!liveIds.contains(chunkId)) {
+                continue;
+            }
+            result.add(SearchHit.of(chunkId, asLong(source.get("docId")),
                     String.valueOf(source.get("strategy")), asInt(source.get("seq")),
-                    asDouble(hit.get("_score")), String.valueOf(source.get("content"))));
+                    asDouble(hit.get("_score")), String.valueOf(source.get("content")), question));
         }
         return result;
     }

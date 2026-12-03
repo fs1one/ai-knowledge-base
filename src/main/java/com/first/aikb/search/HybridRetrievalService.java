@@ -25,17 +25,24 @@ public class HybridRetrievalService implements RetrievalService {
 
     private final ChunkIndex vectorSearch;
     private final ElasticsearchService elasticsearch;
+    private final KnowledgeBaseLock knowledgeBaseLock;
 
     @Value("${app.elasticsearch.rrf-k:60}")
     private int rrfK;
 
-    public HybridRetrievalService(ChunkIndex vectorSearch, ElasticsearchService elasticsearch) {
+    public HybridRetrievalService(ChunkIndex vectorSearch, ElasticsearchService elasticsearch,
+                                  KnowledgeBaseLock knowledgeBaseLock) {
         this.vectorSearch = vectorSearch;
         this.elasticsearch = elasticsearch;
+        this.knowledgeBaseLock = knowledgeBaseLock;
     }
 
     @Override
     public List<SearchHit> search(String question, int topK) {
+        return knowledgeBaseLock.read(() -> searchLocked(question, topK));
+    }
+
+    private List<SearchHit> searchLocked(String question, int topK) {
         int candidateSize = Math.max(10, topK * 3);
         List<SearchHit> dense = vectorSearch.search(question, candidateSize);
         try {

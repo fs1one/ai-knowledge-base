@@ -22,6 +22,13 @@ public class DocController {
         return Result.ok(docService.upload(file));
     }
 
+    @PostMapping("/{id}/replace")
+    public Result<DocService.ReplacementResult> replace(@PathVariable("id") Long id,
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "strategy", defaultValue = "paragraph") String strategy) {
+        return Result.ok(docService.replace(id, file, strategy));
+    }
+
     // 路径里的变量名必须和 @PathVariable 的 name 完全一致，否则 Spring 找不到 'id' 会抛 MissingPathVariableException
     @GetMapping
     public Result<List<Doc>> list() {

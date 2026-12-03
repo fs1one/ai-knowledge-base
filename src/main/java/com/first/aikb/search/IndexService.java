@@ -31,6 +31,7 @@ public class IndexService {
     private final EmbeddingService embeddingService;
     private final ChunkIndex chunkIndex;
     private final ElasticsearchService elasticsearchService;
+    private final KnowledgeBaseLock knowledgeBaseLock;
     private final SparseVectorCodec codec = new SparseVectorCodec();
     private final DenseVectorCodec denseVectorCodec = new DenseVectorCodec();
 
@@ -41,6 +42,10 @@ public class IndexService {
     private String indexDir;
 
     public RebuildResult rebuild(String strategy){
+        return knowledgeBaseLock.write(() -> rebuildLocked(strategy));
+    }
+
+    private RebuildResult rebuildLocked(String strategy) {
         if (!"fixed".equals(strategy) && !"paragraph".equals(strategy)) {
             throw new IllegalArgumentException("strategy 只支持 fixed / paragraph");
         }
@@ -111,6 +116,10 @@ public class IndexService {
     }
 
     public String restore(String strategy){
+        return knowledgeBaseLock.write(() -> restoreLocked(strategy));
+    }
+
+    private String restoreLocked(String strategy) {
 
         if(!(embeddingService instanceof TfIdfEmbeddingService tfidf)){
             return null;

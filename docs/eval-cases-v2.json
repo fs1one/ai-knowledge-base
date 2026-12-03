@@ -1,0 +1,34 @@
+[
+  {"id":"XK-001","question":"重修选课在哪里点？","answerable":true,"anchor":"原不及格课程且本学期开课的课程及课堂将会呈现","note":"重修流程"},
+  {"id":"XK-002","question":"低分修高分要走哪个入口报名？","answerable":true,"anchor":"低分修高分的重修，进入","note":"重修流程-复修"},
+  {"id":"XK-003","question":"专升本学生要补修的课程怎么选？","answerable":true,"anchor":"因学籍异动（含专升本）需补修课程的","note":"重修流程-补修"},
+  {"id":"XK-004","question":"重修的课程如果选错了会有什么后果？","answerable":true,"anchor":"否则个人成绩认定会出错","note":"重修注意事项"},
+  {"id":"XK-005","question":"大学体育和大学外语时间冲突了怎么办？","answerable":true,"anchor":"可至体育学院、外语学院教务办联系相关老师调整选课数据","note":"选课注意事项"},
+  {"id":"XK-006","question":"专业选修课的选课说明由谁发布？","answerable":true,"anchor":"专业选修课的选课说明由各学院自行发布","note":"选课注意事项"},
+  {"id":"XK-007","question":"选课退课从哪里进去操作？","answerable":true,"anchor":"点击进入“教务系统”","note":"选课流程"},
+
+  {"id":"HK-001","question":"什么情况下可以申请缓考？","answerable":true,"anchor":"因正当理由不能参加期末考试的，允许申请课程的期末考核缓考","note":"缓考资格"},
+  {"id":"HK-002","question":"哪些课程不能申请缓考？","answerable":true,"anchor":"只有过程性考核（无期末考核环节）的课程","note":"缓考限制"},
+  {"id":"HK-003","question":"缓考申请表交给谁备案？","answerable":true,"anchor":"学生将缓考申请表交给学院的教学秘书老师备案","note":"缓考流程"},
+  {"id":"HK-004","question":"缓考的补考一般什么时候安排？","answerable":true,"anchor":"在下学期开学初安排一次补考","note":"缓考时间"},
+  {"id":"HK-005","question":"被取消期末考试资格的人能申请缓考吗？","answerable":true,"anchor":"按规定取消期末课程考核资格者不得申请缓考","note":"缓考限制"},
+
+  {"id":"XX-001","question":"休学申请需要哪些人签字？","answerable":true,"anchor":"经所在学院院长和学生处签署意见后报教务处复审","note":"休复学流程"},
+  {"id":"XX-002","question":"休学或复学证明要交到哪些部门备案？","answerable":true,"anchor":"学生将休、复学证明交计财处、所在学院教学秘书老师处备案","note":"休复学流程"},
+  {"id":"XX-003","question":"休复学办理的工作时间是什么时候？","answerable":true,"anchor":"工作日8:00-11:40","note":"休复学时间"},
+
+  {"id":"BL-001","question":"保留学籍时留学学生和入伍学生签署意见有什么不同？","answerable":true,"anchor":"国际交流处意见（仅留学学生签署，入伍学生不签）","note":"保留学籍"},
+  {"id":"BL-002","question":"保留学籍通知书在哪里盖章？","answerable":true,"anchor":"教务处204室盖章","note":"保留学籍"},
+
+  {"id":"KC-001","question":"考场纪律是由哪个文件规定的？","answerable":true,"anchor":"学生考场纪律","note":"考场纪律"},
+  {"id":"KC-002","question":"考试作弊会受到什么处理？","answerable":true,"anchor":"作弊","note":"考场纪律-处理"},
+
+  {"id":"PY-001","question":"机械类专业下设哪几个专业？","answerable":true,"anchor":"机械设计制造及其自动化","note":"培养方案"},
+  {"id":"PY-002","question":"数学学院的专业是什么时候获批国家一流本科专业建设点的？","answerable":true,"anchor":"2022年获批国家一流本科专业建设点","note":"培养方案"},
+
+  {"id":"NO-001","question":"研究生选课怎么办理？","answerable":false,"anchor":null,"note":"语料只有本科"},
+  {"id":"NO-002","question":"宿舍调换申请流程是什么？","answerable":false,"anchor":null,"note":"语料无宿舍管理"},
+  {"id":"NO-003","question":"国家助学贷款怎么申请？","answerable":false,"anchor":null,"note":"语料无奖助学金"},
+  {"id":"NO-004","question":"图书馆借书超期怎么罚款？","answerable":false,"anchor":null,"note":"语料无图书馆"},
+  {"id":"NO-005","question":"校园一卡通丢了去哪里补办？","answerable":false,"anchor":null,"note":"语料无一卡通"}
+]

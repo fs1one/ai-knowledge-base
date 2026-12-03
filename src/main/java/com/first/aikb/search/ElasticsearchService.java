@@ -35,6 +35,10 @@ public class ElasticsearchService {
     private final HttpClient http;
     private final Duration requestTimeout;
     private final ChunkMapper chunkMapper;
+    /** 有效块 id 缓存，60 秒过期。真实系统应该由文档变更事件主动失效。 */
+    private static final long LIVE_IDS_TTL_MS = 60_000;
+    private volatile Set<Long> liveIdsCache = Set.of();
+    private volatile long liveIdsCachedAt = 0L;
     private final KnowledgeBaseLock knowledgeBaseLock;
 
     public ElasticsearchService(
@@ -108,11 +112,41 @@ public class ElasticsearchService {
         return knowledgeBaseLock.read(() -> searchLocked(question, topK));
     }
 
+    /**
+     * 有效块 id 集合，带 60 秒缓存。
+     * <p>
+     * 原来每次查询都跑一遍 {@code SELECT c.id FROM chunk c JOIN doc d ...}（2314 条）
+     * 再把这 2314 个 id 塞进 ES 的 ids filter。单请求 658 ms 时看不出来，
+     * 50 并发直接把库和 ES 一起打爆（实测 QPS 2.5、P50 19 秒）。
+     * <p>
+     * 代价：新增/删除文档后最多 60 秒才能被检索到。知识库场景可接受，
+     * 更好的做法是由文档变更事件主动失效。
+     */
+    private Set<Long> liveIds() {
+        long now = System.currentTimeMillis();
+        Set<Long> cached = liveIdsCache;
+        if (!cached.isEmpty() && now - liveIdsCachedAt < LIVE_IDS_TTL_MS) {
+            return cached;
+        }
+        synchronized (this) {
+            if (!liveIdsCache.isEmpty() && System.currentTimeMillis() - liveIdsCachedAt < LIVE_IDS_TTL_MS) {
+                return liveIdsCache;
+            }
+            liveIdsCache = Set.copyOf(chunkMapper.selectSearchableChunkIds());
+            liveIdsCachedAt = System.currentTimeMillis();
+            return liveIdsCache;
+        }
+    }
+
     private List<SearchHit> searchLocked(String question, int topK) {
         if (!enabled) {
             return List.of();
         }
-        Set<Long> liveIds = Set.copyOf(chunkMapper.selectSearchableChunkIds());
+        // 有效 chunk id 缓存 60 秒。
+        // 原来每次查询都跑一遍全表 join（2314 条）再塞进 ES 的 ids filter——
+        // 单请求 658ms 时看不出来，50 并发直接把库和 ES 一起打爆（QPS 2.5）。
+        // 代价是新增/删除文档后最多 60 秒才能被检索到，对知识库场景可接受。
+        Set<Long> liveIds = liveIds();
         if (liveIds.isEmpty()) {
             return List.of();
         }

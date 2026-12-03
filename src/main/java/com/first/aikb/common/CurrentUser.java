@@ -15,11 +15,18 @@ import org.springframework.stereotype.Component;
 public class CurrentUser {
 
     /** 演示用户 id，与 doc.user_id 的历史数据一致。 */
-    public static final long DEMO_USER = 1L;
+    public static final long DEMO_USER = 10001L;
+
+    private final long configured;
+
+    public CurrentUser(org.springframework.core.env.Environment env) {
+        // 演示态学生号可配；生产环境这个值必须来自认证上下文
+        this.configured = Long.parseLong(env.getProperty("app.demo-student-id", String.valueOf(DEMO_USER)));
+    }
 
     public long id() {
         // 接入认证后：return (Long) SecurityContextHolder.getContext()
         //        .getAuthentication().getPrincipal();
-        return DEMO_USER;
+        return configured;
     }
 }

@@ -50,6 +50,11 @@ public class CourseReviewService {
         if (rating < 1 || rating > 5 || difficulty < 1 || difficulty > 5 || workload < 1 || workload > 5) {
             throw new IllegalArgumentException("评分必须在 1-5 之间");
         }
+        // 产品红线：没修过这门课就不该评价。没有这条，评价可以被任意刷分，
+        // 整个「好拿分排名」就失去意义。
+        if (!hasTaken(studentId, courseId)) {
+            throw new IllegalStateException("只有修过这门课的学生才能评价");
+        }
         String text = comment == null ? null
                 : (comment.strip().length() > 500 ? comment.strip().substring(0, 500) : comment.strip());
         db.update("""
@@ -60,6 +65,16 @@ public class CourseReviewService {
                     created_at = CURRENT_TIMESTAMP
                 """, courseId, sectionId, studentId, rating, difficulty, workload,
                 text == null || text.isEmpty() ? null : text);
+    }
+
+    /** 该学生是否修过这门课（选课记录在 kb_enrollments）。 */
+    private boolean hasTaken(long studentId, long courseId) {
+        Integer count = db.queryForObject("""
+                SELECT COUNT(*) FROM kb_enrollments e
+                JOIN kb_sections s ON s.id = e.section_id
+                WHERE e.student_id = ? AND s.course_id = ?
+                """, Integer.class, studentId, courseId);
+        return count != null && count > 0;
     }
 
     /** 某门课的评价汇总 + 样例评论。 */

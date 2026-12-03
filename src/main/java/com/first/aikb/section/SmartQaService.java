@@ -27,18 +27,22 @@ public class SmartQaService {
     private static final Pattern CONFLICT = Pattern.compile("冲突|撞课|时间段|上课时间|排课|课表");
     private static final Pattern SEARCH = Pattern.compile("有没有.{0,10}课|哪些课|找.{0,4}课|开.{0,2}了什么课");
     private static final Pattern CREDITS = Pattern.compile("学分|还差多少|毕业要求|够不够");
+    private static final Pattern EASY = Pattern.compile("好拿分|容易过|给分高|水课|简单.{0,4}课|不挂科");
+    private static final Pattern REVIEWS = Pattern.compile("怎么样|评价|难不难|好不好|老师.{0,4}好|挂科率");
 
     private final SectionQueryService sections;
     private final RetrievalService retrieval;
     private final ChunkIndex chunkIndex;
     private final CreditGapService credits;
+    private final CourseReviewService reviews;
 
     public SmartQaService(SectionQueryService sections, RetrievalService retrieval, ChunkIndex chunkIndex,
-            CreditGapService credits) {
+            CreditGapService credits, CourseReviewService reviews) {
         this.sections = sections;
         this.retrieval = retrieval;
         this.chunkIndex = chunkIndex;
         this.credits = credits;
+        this.reviews = reviews;
     }
 
     /**
@@ -61,6 +65,8 @@ public class SmartQaService {
             case "sections-without-conflict" -> result.put("data", sections.withoutConflict(term, enrolled, 8));
             case "sections-search" -> result.put("data", sections.search(term, keywordOf(question), 8));
             case "credit-gap" -> result.put("data", credits.report(studentId, majorCode));
+            case "easy-courses" -> result.put("data", reviews.easiestCourses(8).stream().map(reviews::describe).toList());
+            case "course-reviews" -> result.put("data", reviews.search(keywordOf(question), 5).stream().map(reviews::describe).toList());
             default -> {
                 List<SearchHit> hits = retrieval.search(question, 3);
                 // 走文档检索时同样要过滤可见性
@@ -78,6 +84,17 @@ public class SmartQaService {
         if (question == null || question.isBlank()) {
             return "documents";
         }
+        // 顺序有讲究：越具体的意图越先判断。
+        // "哪些课好拿分" 同时命中 SEARCH 和 EASY，必须让 EASY 先赢。
+        if (CREDITS.matcher(question).find()) {
+            return "credit-gap";
+        }
+        if (EASY.matcher(question).find()) {
+            return "easy-courses";
+        }
+        if (REVIEWS.matcher(question).find()) {
+            return "course-reviews";
+        }
         if (SEATS.matcher(question).find()) {
             return "sections-with-seats";
         }
@@ -87,14 +104,16 @@ public class SmartQaService {
         if (SEARCH.matcher(question).find()) {
             return "sections-search";
         }
-        if (CREDITS.matcher(question).find()) {
-            return "credit-gap";
-        }
         return "documents";
     }
 
     /** 从问题里抽课程关键词，抽不到就用整句（模糊匹配）。 */
     private static String keywordOf(String question) {
+        // 「工业机器人技术怎么样」这类问法没有"课"字，需要单独抽课程名
+        Matcher rated = Pattern.compile("^(.{2,24}?)(?:怎么样|难不难|好不好|水不水|给分)").matcher(question);
+        if (rated.find()) {
+            return rated.group(1).trim();
+        }
         Matcher m = Pattern.compile("(?:有没有|哪些|找|开了?)(.{2,12}?)(?:的)?课").matcher(question);
         String keyword = m.find() ? m.group(1).trim() : question;
         // 「机器人相关的课」去掉修饰词才是真的搜索词，否则 LIKE 匹配不到任何课程名

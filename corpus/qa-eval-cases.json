@@ -1,0 +1,13 @@
+[
+  {"id":"HNIST-001","question":"学生从哪里进入教务系统办理选课和退课？","answerable":true,"anchor":"学校官网信息门户进入教务系统","note":"选课办理流程；验证操作入口"},
+  {"id":"HNIST-002","question":"专业选修课的具体选课说明由谁发布？","answerable":true,"anchor":"专业选修课的选课说明由各学院发布","note":"选课办理流程；验证校级和学院级规则区分"},
+  {"id":"HNIST-003","question":"大学体育或大学外语时间冲突该找谁？","answerable":true,"anchor":"体育学院或外语学院教务办公室","note":"选课办理流程；验证特殊课程冲突处理"},
+  {"id":"HNIST-004","question":"本学期选课具体哪天开放和截止？","answerable":false,"anchor":null,"note":"日期不在已导入资料内；不得把 2025 年流程指南推断为当学期日期"},
+  {"id":"HNIST-005","question":"本学期开设的不及格课要从哪个入口报名重修？","answerable":true,"anchor":"进入“重修报名选课”","note":"重修办理流程；验证入口"},
+  {"id":"HNIST-006","question":"低分修高分要进入哪个报名入口？","answerable":true,"anchor":"低分修高分应进入“复修报名”","note":"重修办理流程；验证分支选择"},
+  {"id":"HNIST-007","question":"重修时如何选择原来不及格的课程，选错有什么影响？","answerable":true,"anchor":"代码和名称相同","note":"重修办理流程；验证课程身份匹配和成绩合并风险"},
+  {"id":"HNIST-008","question":"同名但学分不同的课程一定要重修吗？","answerable":true,"anchor":"高学分课程替代低学分课程","note":"重修办理流程；验证学籍异动边界"},
+  {"id":"HNIST-009","question":"2026 年秋季重修的确切报名起止时间是什么？","answerable":false,"anchor":null,"note":"已导入指南仅给出每学期第 2 至第 4 周；具体日期需要当前学期通知"},
+  {"id":"HNIST-010","question":"2024 版计算机科学与技术培养方案里，课程 4124G1012 叫什么？","answerable":true,"anchor":"4124G1012 数据结构","note":"官方培养方案；验证课程代码查询与原 PDF 第 82 页回指"},
+  {"id":"HNIST-011","question":"培养方案是否包含课程 4124G1024？课程名称是什么？","answerable":true,"anchor":"4124G1024 算法设计与分析","note":"官方培养方案；验证代码定位到中文课程名称"}
+]

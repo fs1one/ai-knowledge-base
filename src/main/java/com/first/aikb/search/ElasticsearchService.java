@@ -78,7 +78,7 @@ public class ElasticsearchService {
                     "content", chunk.getContent()))).append('\n');
         }
         if (!chunks.isEmpty()) {
-            String response = request("POST", "/_bulk?refresh=true", bulk.toString(), "application/x-ndjson");
+            String response = request("POST", "/" + index + "/_bulk?refresh=true", bulk.toString(), "application/x-ndjson");
             // Bulk API 即使单条失败也返回 HTTP 200，必须检查 errors 字段，不能误报全部写入成功。
             Map<String, Object> parsed = JSON.readValue(response, Map.class);
             if (Boolean.TRUE.equals(parsed.get("errors"))) {

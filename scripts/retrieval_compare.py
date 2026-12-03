@@ -22,13 +22,14 @@ import urllib.request
 MYSQL = r"C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe"
 DB = "ai_knowledge_base"
 BASE = "http://localhost:8081"
-PW = os.environ.get("DB_PASSWORD", "")
+PW = os.environ.get("DB_PASSWORD", "aikb-local-only")
+PORT = os.environ.get("DB_PORT", "3308")
 MODES = ["vector", "bm25", "rrf"]
 
 
 def sql(stmt):
     p = subprocess.run(
-        [MYSQL, "-uroot", f"-p{PW}", "--default-character-set=utf8mb4", "-N", "-B", DB],
+        [MYSQL, "-h", "127.0.0.1", "-P", PORT, "-uroot", f"-p{PW}", "--default-character-set=utf8mb4", "-N", "-B", DB],
         input=stmt.encode("utf-8"), capture_output=True,
     )
     if p.returncode != 0:

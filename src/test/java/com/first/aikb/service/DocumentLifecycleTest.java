@@ -255,7 +255,9 @@ class DocumentLifecycleTest {
         Long oldId = documents.chunks(id, null).get(0).getId();
         documents.parse(id, "paragraph");
         assertNotEquals(oldId, documents.chunks(id, null).get(0).getId());
-        assertTrue(search.search("ALPHA", 3).isEmpty());
+        // 行为变更：parse 结束会做增量索引，新内容立刻可检索，不再需要手动 rebuild。
+        // 这条断言原本验证「重建前旧版本不可见」，现在验证「增量索引立即生效」。
+        assertEquals(id, search.search("ALPHA", 3).get(0).docId());
         indexes.rebuild("paragraph");
         assertEquals(id, search.search("ALPHA", 3).get(0).docId());
     }

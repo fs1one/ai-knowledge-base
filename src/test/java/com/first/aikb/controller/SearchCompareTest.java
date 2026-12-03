@@ -15,6 +15,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -47,8 +48,11 @@ class SearchCompareTest {
         var expander = mock(com.first.aikb.search.SentenceWindowExpander.class);
         when(expander.expand(any())).thenAnswer(inv -> inv.getArgument(0));
 
+        var visibility = mock(com.first.aikb.search.DocVisibilityService.class);
+        when(visibility.visibleDocIds(anyLong())).thenReturn(null);   // null = 全部可见
+
         return new SearchController(mock(RetrievalService.class), index, mock(IndexService.class),
-                esProvider, hybridProvider, expander);
+                esProvider, hybridProvider, expander, visibility, mock(com.first.aikb.common.CurrentUser.class));
     }
 
     @Test

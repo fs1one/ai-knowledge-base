@@ -26,15 +26,19 @@ public class SmartQaService {
     private static final Pattern SEATS = Pattern.compile("名额|余量|还有.{0,4}位|选不上|满了|容量");
     private static final Pattern CONFLICT = Pattern.compile("冲突|撞课|时间段|上课时间|排课|课表");
     private static final Pattern SEARCH = Pattern.compile("有没有.{0,10}课|哪些课|找.{0,4}课|开.{0,2}了什么课");
+    private static final Pattern CREDITS = Pattern.compile("学分|还差多少|毕业要求|够不够");
 
     private final SectionQueryService sections;
     private final RetrievalService retrieval;
     private final ChunkIndex chunkIndex;
+    private final CreditGapService credits;
 
-    public SmartQaService(SectionQueryService sections, RetrievalService retrieval, ChunkIndex chunkIndex) {
+    public SmartQaService(SectionQueryService sections, RetrievalService retrieval, ChunkIndex chunkIndex,
+            CreditGapService credits) {
         this.sections = sections;
         this.retrieval = retrieval;
         this.chunkIndex = chunkIndex;
+        this.credits = credits;
     }
 
     /**
@@ -43,6 +47,11 @@ public class SmartQaService {
      * @param enrolled   已选教学班 id，用于冲突判断（可为空）
      */
     public Map<String, Object> answer(String question, String term, List<Long> enrolled) {
+        return answer(question, term, enrolled, 10001L, "MECH");
+    }
+
+    public Map<String, Object> answer(String question, String term, List<Long> enrolled,
+                                            long studentId, String majorCode) {
         var result = new LinkedHashMap<String, Object>();
         result.put("question", question);
         result.put("route", route(question));
@@ -51,6 +60,7 @@ public class SmartQaService {
             case "sections-with-seats" -> result.put("data", sections.withSeats(term, 1, 8));
             case "sections-without-conflict" -> result.put("data", sections.withoutConflict(term, enrolled, 8));
             case "sections-search" -> result.put("data", sections.search(term, keywordOf(question), 8));
+            case "credit-gap" -> result.put("data", credits.report(studentId, majorCode));
             default -> {
                 List<SearchHit> hits = retrieval.search(question, 3);
                 // 走文档检索时同样要过滤可见性
@@ -77,12 +87,17 @@ public class SmartQaService {
         if (SEARCH.matcher(question).find()) {
             return "sections-search";
         }
+        if (CREDITS.matcher(question).find()) {
+            return "credit-gap";
+        }
         return "documents";
     }
 
     /** 从问题里抽课程关键词，抽不到就用整句（模糊匹配）。 */
     private static String keywordOf(String question) {
-        Matcher m = Pattern.compile("(?:有没有|哪些|找|开了?)(.{2,10}?)(?:课|的课)").matcher(question);
-        return m.find() ? m.group(1).trim() : question;
+        Matcher m = Pattern.compile("(?:有没有|哪些|找|开了?)(.{2,12}?)(?:的)?课").matcher(question);
+        String keyword = m.find() ? m.group(1).trim() : question;
+        // 「机器人相关的课」去掉修饰词才是真的搜索词，否则 LIKE 匹配不到任何课程名
+        return keyword.replaceAll("(相关|方面|方向|这类|那种|比较好|好拿分)", "").trim();
     }
 }

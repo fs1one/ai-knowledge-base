@@ -42,9 +42,16 @@ CREATE TABLE IF NOT EXISTS qa_log (
   token_in INT NOT NULL DEFAULT 0,
   token_out INT NOT NULL DEFAULT 0,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  feedback TINYINT NOT NULL DEFAULT 0 COMMENT '0未评 1有用 -1无用',
+  correct_chunk_id BIGINT NULL,
+  attribution VARCHAR(32) NULL,
+  feedback_note VARCHAR(500) NULL,
+  retry_count INT NOT NULL DEFAULT 0,
   PRIMARY KEY (id),
   KEY idx_created (created_at),
-  KEY idx_user_created (user_id, created_at)
+  KEY idx_user_created (user_id, created_at),
+  KEY idx_qa_log_feedback (feedback, created_at),
+  KEY idx_qa_log_attribution (attribution, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='RAG与Agent问答审计';
 
 CREATE TABLE IF NOT EXISTS eval_case (
